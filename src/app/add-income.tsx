@@ -1,6 +1,6 @@
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   Animated,
   Easing,
@@ -44,8 +44,11 @@ import {
 } from '@/utils/transactions';
 import { categoryLabel } from '@/utils/category-names';
 import { receiptScanUnavailableKey, scanReceiptFromGallery } from '@/utils/receipt-scan';
+import Svg, { Path } from 'react-native-svg';
 
 type ActivePanel = 'amount' | 'account' | 'category' | 'description' | null;
+/** Fields that can be scrolled to the center when they become active. */
+type CenterTarget = 'date' | 'amount' | 'account' | 'category' | 'description';
 
 export default function AddIncomeScreen() {
   const theme = useTheme();
@@ -98,6 +101,15 @@ export default function AddIncomeScreen() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [description, setDescription] = useState(() => params.description ?? '');
   const descriptionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollOffsetRef = useRef(0);
+  const fieldRefs = useRef<Record<CenterTarget, ComponentRef<typeof View> | null>>({
+    date: null,
+    amount: null,
+    account: null,
+    category: null,
+    description: null,
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
@@ -157,6 +169,47 @@ export default function AddIncomeScreen() {
       descriptionInputRef.current?.focus();
     }
   }, [activePanel]);
+
+  /** Scrolls so the field sits at the center of the visible area. */
+  const scrollFieldToCenter = useCallback((field: CenterTarget) => {
+    const node = fieldRefs.current[field];
+    const scroll = scrollRef.current;
+    if (!node || !scroll) {
+      return;
+    }
+    node.measureInWindow((_fieldX, fieldY, _fieldWidth, fieldHeight) => {
+      scroll.measureInWindow((_scrollX, scrollY, _scrollWidth, scrollHeight) => {
+        const fieldCenterY = fieldY + fieldHeight / 2;
+        const viewportCenterY = scrollY + scrollHeight / 2;
+        const targetY = scrollOffsetRef.current + fieldCenterY - viewportCenterY;
+        scroll.scrollTo({ y: Math.max(0, targetY), animated: true });
+      });
+    });
+  }, []);
+
+  /** Waits for the bottom panel (or keyboard) layout to settle, then centers the field. */
+  const scrollFieldToCenterSoon = useCallback(
+    (field: CenterTarget) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => scrollFieldToCenter(field));
+      });
+    },
+    [scrollFieldToCenter]
+  );
+
+  // Keep the active field centered; when it sits near the bottom the list
+  // scrolls up so it stays visible above the open panel or keyboard.
+  useEffect(() => {
+    if (activePanel) {
+      scrollFieldToCenterSoon(activePanel);
+    }
+  }, [activePanel, scrollFieldToCenterSoon]);
+
+  useEffect(() => {
+    if (isEditingDate) {
+      scrollFieldToCenterSoon('date');
+    }
+  }, [isEditingDate, scrollFieldToCenterSoon]);
 
   /** Fades a scan highlight in, holds briefly, then fades it out. */
   const playScanGlow = () => {
@@ -406,17 +459,55 @@ export default function AddIncomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
+      <Stack.Screen
+        options={{
+          title: t('navigation.addIncome'),
+          headerRight: () => (
+            <Pressable
+              onPress={handleScanReceipt}
+              disabled={isScanning}
+              accessibilityRole="button"
+              accessibilityLabel={t('scan.chooseAccessibility')}
+              accessibilityHint={
+                isScanning ? t('scan.readingReceipt') : t('scan.fillIncome')
+              }
+              accessibilityState={{ disabled: isScanning, busy: isScanning }}
+              hitSlop={Spacing.two}
+              style={({ pressed }) => [
+                styles.headerButton,
+                isScanning && styles.disabled,
+                pressed && styles.pressed,
+              ]}>
+              <Svg width={26} height={26} viewBox="0 0 24 24">
+                <Path
+                  fill={theme.text}
+                  d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9z"
+                />
+              </Svg>
+            </Pressable>
+          ),
+        }}
+      />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
         <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
           <ScrollView
+            ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag">
+            keyboardDismissMode="on-drag"
+            onScroll={(event) => {
+              scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}>
             <View style={styles.form}>
-              <View>
+              <View
+                ref={(node) => {
+                  fieldRefs.current.date = node;
+                }}
+                collapsable={false}>
                 <View style={styles.dateRow}>
                   <Animated.View
                     pointerEvents="none"
@@ -460,34 +551,6 @@ export default function AddIncomeScreen() {
                 ) : null}
               </View>
 
-              <Pressable
-                onPress={handleScanReceipt}
-                disabled={isScanning}
-                accessibilityRole="button"
-                accessibilityLabel={t('scan.chooseAccessibility')}
-                accessibilityState={{ disabled: isScanning, busy: isScanning }}
-                style={({ pressed }) => [
-                  styles.scanButton,
-                  {
-                    backgroundColor: theme.backgroundElement,
-                    borderRadius: Spacing.three,
-                    padding: Spacing.three,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: Spacing.three,
-                    minHeight: 52,
-                    opacity: isScanning ? 0.6 : pressed ? 0.8 : 1,
-                  },
-                ]}>
-                <ThemedText style={{ fontSize: 20 }} themeColor="accent">▣</ThemedText>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="smallBold">{t('scan.scanReceipt')}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {isScanning ? t('scan.readingReceipt') : t('scan.fillIncome')}
-                  </ThemedText>
-                </View>
-              </Pressable>
-
               {scanError ? (
                 <ThemedText type="small" style={{ color: theme.negative }}>
                   {scanError}
@@ -500,60 +563,87 @@ export default function AddIncomeScreen() {
                 </ThemedText>
               ) : null}
 
-              <TextField
-                label={t('forms.amount')}
-                size="large"
-                prefix={selectedAccount?.currency}
-                value={amount}
-                focused={activePanel === 'amount'}
-                glow={scanGlow}
-                inputMode="none"
-                contextMenuHidden
-                caretHidden={activePanel !== 'amount'}
-                selection={
-                  activePanel === 'amount'
-                    ? { start: amountCaret, end: amountCaret }
-                    : undefined
-                }
-                onSelectionChange={(event) => {
-                  setAmountCaret(event.nativeEvent.selection.start);
+              <View
+                ref={(node) => {
+                  fieldRefs.current.amount = node;
                 }}
-                onFocus={() => setActivePanel('amount')}
-                placeholder={t('placeholders.amount')}
-                autoFocus={!scanned}
-                error={amountError ?? undefined}
-              />
+                collapsable={false}>
+                <TextField
+                  label={t('forms.amount')}
+                  size="large"
+                  prefix={selectedAccount?.currency}
+                  value={amount}
+                  focused={activePanel === 'amount'}
+                  glow={scanGlow}
+                  inputMode="none"
+                  contextMenuHidden
+                  caretHidden={activePanel !== 'amount'}
+                  selection={
+                    activePanel === 'amount'
+                      ? { start: amountCaret, end: amountCaret }
+                      : undefined
+                  }
+                  onSelectionChange={(event) => {
+                    setAmountCaret(event.nativeEvent.selection.start);
+                  }}
+                  onFocus={() => setActivePanel('amount')}
+                  placeholder={t('placeholders.amount')}
+                  autoFocus={!scanned}
+                  error={amountError ?? undefined}
+                />
+              </View>
 
-              <SelectField
-                label={t('forms.account')}
-                value={selectedAccount?.name ?? null}
-                placeholder={t('pickers.selectAccount')}
-                onPress={openAccountPicker}
-                open={activePanel === 'account'}
-              />
-
-              <CategorySelectField
-                value={selectedCategory ? categoryLabel(selectedCategory.name, t) : null}
-                onPress={openCategoryPicker}
-                open={activePanel === 'category'}
-                glow={scanGlow}
-                onManagePress={handleManageCategories}
-              />
-
-              <TextField
-                label={t('forms.description')}
-                inputRef={descriptionInputRef}
-                value={description}
-                onChangeText={(value) => {
-                  setDescription(value);
+              <View
+                ref={(node) => {
+                  fieldRefs.current.account = node;
                 }}
-                onFocus={() => setActivePanel(null)}
-                glow={scanGlow}
-                placeholder={t('placeholders.incomeDescription')}
-                placeholderTextColor={`${theme.textSecondary}B3`}
-                multiline
-                maxLength={280}
-              />
+                collapsable={false}>
+                <SelectField
+                  label={t('forms.account')}
+                  value={selectedAccount?.name ?? null}
+                  placeholder={t('pickers.selectAccount')}
+                  onPress={openAccountPicker}
+                  open={activePanel === 'account'}
+                />
+              </View>
+
+              <View
+                ref={(node) => {
+                  fieldRefs.current.category = node;
+                }}
+                collapsable={false}>
+                <CategorySelectField
+                  value={selectedCategory ? categoryLabel(selectedCategory.name, t) : null}
+                  onPress={openCategoryPicker}
+                  open={activePanel === 'category'}
+                  glow={scanGlow}
+                  onManagePress={handleManageCategories}
+                />
+              </View>
+
+              <View
+                ref={(node) => {
+                  fieldRefs.current.description = node;
+                }}
+                collapsable={false}>
+                <TextField
+                  label={t('forms.description')}
+                  inputRef={descriptionInputRef}
+                  value={description}
+                  onChangeText={(value) => {
+                    setDescription(value);
+                  }}
+                  onFocus={() => {
+                    setActivePanel(null);
+                    scrollFieldToCenterSoon('description');
+                  }}
+                  glow={scanGlow}
+                  placeholder={t('placeholders.incomeDescription')}
+                  placeholderTextColor={`${theme.textSecondary}B3`}
+                  multiline
+                  maxLength={280}
+                />
+              </View>
 
               <Pressable
                 onPress={handleSave}
@@ -687,12 +777,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
   },
-  scanButton: {
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-    flexDirection: 'row',
+  headerButton: {
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
-    gap: Spacing.three,
-    minHeight: 52,
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  disabled: {
+    opacity: 0.6,
   },
 });
