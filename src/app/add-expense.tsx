@@ -63,6 +63,7 @@ export default function AddExpenseScreen() {
     categoryName?: string;
     scanned?: string;
     scanNotice?: string;
+    bank?: string;
   }>();
   const db = useSQLiteContext();
 
@@ -92,6 +93,7 @@ export default function AddExpenseScreen() {
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [description, setDescription] = useState(() => params.description ?? '');
+  const [bank, setBank] = useState(params.bank ?? '');
   const descriptionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollOffsetRef = useRef(0);
@@ -392,6 +394,10 @@ export default function AddExpenseScreen() {
         }
       }
 
+      if (receipt.provider) {
+        setBank(receipt.provider);
+      }
+
       setScanned(true);
       playScanGlow();
 
@@ -439,6 +445,7 @@ export default function AddExpenseScreen() {
       amountCents,
       description,
       occurredOn: effectiveDate,
+      bank,
     });
 
     setSaveError(null);
@@ -624,6 +631,17 @@ export default function AddExpenseScreen() {
                   open={activePanel === 'category'}
                   glow={scanGlow}
                   onManagePress={handleManageCategories}
+                />
+              </View>
+
+              <View>
+                <TextField
+                  label={t('forms.bank')}
+                  value={bank}
+                  onChangeText={(value) => {
+                    setBank(value);
+                  }}
+                  glow={scanGlow}
                 />
               </View>
 

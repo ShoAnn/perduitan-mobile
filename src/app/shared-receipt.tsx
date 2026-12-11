@@ -89,6 +89,9 @@ export default function SharedReceiptScreen() {
     if (receipt.description) {
       params.description = receipt.description;
     }
+    if (receipt.provider) {
+      params.bank = receipt.provider;
+    }
     if (receipt.suggestedCategoryName) {
       params.categoryName = receipt.suggestedCategoryName;
     }

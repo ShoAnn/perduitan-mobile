@@ -38,6 +38,8 @@ export type TransactionCreate = {
   /** Signed amount in cents; positive is money in, negative is money out. */
   amount_cents: number;
   description?: string | null;
+  /** Counterparty bank or merchant name; wallet transfers put the merchant here. */
+  bank?: string | null;
   /** Date without a time, formatted `YYYY-MM-DD`. */
   occurred_on: string;
 };

@@ -76,12 +76,13 @@ export async function insertTransaction(
 
   const result = await db.runAsync(
     `INSERT INTO transactions
-       (account_id, category_id, amount_cents, description, occurred_on, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       (account_id, category_id, amount_cents, description, bank, occurred_on, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     input.account_id,
     input.category_id ?? null,
     input.amount_cents,
     input.description ?? null,
+    input.bank ?? null,
     input.occurred_on,
     now,
     now
@@ -98,12 +99,13 @@ export async function updateTransaction(
 ): Promise<void> {
   const result = await db.runAsync(
     `UPDATE transactions
-     SET account_id = ?, category_id = ?, amount_cents = ?, description = ?, occurred_on = ?, updated_at = ?
+     SET account_id = ?, category_id = ?, amount_cents = ?, description = ?, bank = ?, occurred_on = ?, updated_at = ?
      WHERE id = ?`,
     input.account_id,
     input.category_id ?? null,
     input.amount_cents,
     input.description ?? null,
+    input.bank ?? null,
     input.occurred_on,
     new Date().toISOString(),
     id

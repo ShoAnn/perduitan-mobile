@@ -4,7 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 export const DATABASE_NAME = 'perduitan.db';
 
 /** Bump this and add a matching block in `migrateDbIfNeeded` for every change. */
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 /**
  * Creates the schema and seeds the starter accounts/categories on first launch.
@@ -42,6 +42,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
           category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL,
           amount_cents INTEGER NOT NULL,
           description TEXT,
+          bank TEXT,
           occurred_on TEXT NOT NULL,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
@@ -138,6 +139,14 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     } finally {
       await db.execAsync('PRAGMA foreign_keys = ON');
     }
+  }
+
+  const transactionColumns = await db.getAllAsync<{ name: string }>(
+    'PRAGMA table_info(transactions)'
+  );
+  const hasBank = transactionColumns.some((column) => column.name === 'bank');
+  if (!hasBank) {
+    await db.execAsync('ALTER TABLE transactions ADD COLUMN bank TEXT');
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

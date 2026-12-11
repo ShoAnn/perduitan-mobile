@@ -15,6 +15,8 @@ export type ParsedReceipt = {
   dateConfidence: ParseConfidence;
   merchant: string | null;
   description: string | null;
+  /** Wallet or bank that issued the receipt (`ShopeePay`, `GoPay`, ...). */
+  provider: string | null;
   suggestedCategoryName: string | null;
   /** i18n keys for the caveats the user should review. */
   warnings: string[];
@@ -108,6 +110,18 @@ const NON_AMOUNT_CONTEXT =
   /\b(?:npwp|telp|telepon|phone|hp|wa|whatsapp|card|kartu|rekening|account|no|nomor|ref|trx|transaksi|invoice|struk|kode|auth|approval|approve|kasir|cashier)\b/i;
 
 const ITEM_CONTEXT = /\b(?:qty|item|harga|price|unit|pcs|pax|box|pack)\b|\d+\s*[x@]\s*\d+/i;
+
+/**
+ * Marketing copy on wallet receipts (`Cashback Saldo up to Rp100.000`) sits
+ * next to the real amount. Amounts on or beside these lines are promotional
+ * and must not win the largest-amount fallback.
+ */
+const PROMOTIONAL_CONTEXT =
+  /\b(?:cashback|saldo|download|unduh|hemat|menyimpan|promo|voucher|diskon|discount|reward|poin|point)\b/i;
+
+/** Address and company-footing lines; a postcode there is not a transaction amount. */
+const ADDRESS_CONTEXT =
+  /\b(?:jl\.?|jalan|kec|kecamatan|kelurahan|kab|kabupaten|kota|provinsi|kawasan|lot|ruko|gedung|building|tower|selatan|utara|timur|barat|tengah)\b/i;
 
 /**
  * Rupiah is written glued to the amount (`Rp14.000`), so `\brp\b` never matches
@@ -457,6 +471,33 @@ function totalKeywordScore(line: string): number {
   return Math.max(score, 0);
 }
 
+/**
+ * Wallet receipts print the transaction amount directly under the app logo
+ * (`ShopeePay` / `Rp 3.000`, `gopay` / `Rp14.000`). That line is the primary
+ * amount even when no `TOTAL` keyword exists and a bigger cashback or postcode
+ * figure appears further down.
+ */
+function findProminentAmountLine(lines: string[], rupiah: boolean): number {
+  const limit = Math.min(lines.length, 12);
+
+  for (let i = 0; i < limit; i += 1) {
+    if (!PAYMENT_APP_BRAND.test(lines[i])) {
+      continue;
+    }
+
+    for (let j = i; j < Math.min(i + 3, lines.length); j += 1) {
+      if (!RUPIAH_HINT.test(lines[j]) && !/[$€£]/.test(lines[j])) {
+        continue;
+      }
+      if (collectAmountTokens(lines[j], false, rupiah).length > 0) {
+        return j;
+      }
+    }
+  }
+
+  return -1;
+}
+
 function extractAmount(
   text: string
 ): { cents: number | null; confidence: ParseConfidence } {
@@ -481,7 +522,17 @@ function extractAmount(
 
     const hasNonAmountContext = NON_AMOUNT_CONTEXT.test(line);
     const hasItemContext = ITEM_CONTEXT.test(line);
-    const fallbackEligible = !hasNonAmountContext && !hasItemContext;
+    // A promo line (`Cashback Saldo up to`) can sit right before or after the
+    // promo amount on its own line, so inspect the neighbours too.
+    const hasPromotionalContext =
+      PROMOTIONAL_CONTEXT.test(line) ||
+      PROMOTIONAL_CONTEXT.test(lines[lineIndex - 1] ?? '') ||
+      PROMOTIONAL_CONTEXT.test(lines[lineIndex + 1] ?? '');
+    const fallbackEligible =
+      !hasNonAmountContext &&
+      !hasItemContext &&
+      !hasPromotionalContext &&
+      !ADDRESS_CONTEXT.test(line);
 
     tokens.forEach((token) => {
       candidates.push({
@@ -520,6 +571,18 @@ function extractAmount(
       cents: best.cents,
       confidence: best.keywordScore >= 100 ? 'high' : 'low',
     };
+  }
+
+  // The amount printed under the wallet logo is the transaction total.
+  const prominentLine = findProminentAmountLine(lines, usesRupiah);
+  if (prominentLine !== -1) {
+    const prominent = candidates
+      .filter((candidate) => candidate.lineIndex === prominentLine && isPlausible(candidate))
+      .sort((a, b) => b.cents - a.cents)
+      .at(0);
+    if (prominent) {
+      return { cents: prominent.cents, confidence: 'high' };
+    }
   }
 
   // Fall back to the largest plausible amount on the receipt.
@@ -699,6 +762,59 @@ function extractMerchantInfo(lines: string[]): {
   };
 }
 
+const RECIPIENT_LABELS: { label: RegExp }[] = [
+  { label: /^penerima\b/i },
+  { label: /^merchant\s*name\b/i },
+  { label: /^transfer\s*to\b/i },
+  { label: /^ke(?:\s*:|\s*$)/i },
+];
+
+/**
+ * Wallet QRIS receipts name the paying recipient under a provider-specific
+ * label (`Penerima`, `Merchant Name`, `Transfer To`, `Ke`); that recipient is
+ * the counterparty and becomes the transaction description. The value may be
+ * on the same line (`Merchant Name KANTIN TEHH RINA`) or the next one.
+ * Funding sources like `Sumber Dana` or wallet names like `Wondr` are context,
+ * not the counterparty, so they must not become the description.
+ */
+function extractRecipient(lines: string[]): string | null {
+  for (const { label } of RECIPIENT_LABELS) {
+    for (let at = 0; at < lines.length; at += 1) {
+      const trimmed = lines[at].trim();
+      const match = trimmed.match(label);
+      if (!match) {
+        continue;
+      }
+
+      const inline = trimmed
+        .slice(match[0].length)
+        .replace(/^[\s:.-]+/, '')
+        .trim();
+      const value = inline || (lines[at + 1]?.trim() ?? '');
+
+      if (!value || /^\d/.test(value)) {
+        continue;
+      }
+
+      const cleaned = cleanMerchantName(value);
+      if (cleaned) {
+        return cleaned
+          .split(/\s+/)
+          .map((word) => {
+            const alnum = word.replace(/[^a-zA-Z0-9]/g, '');
+            if (alnum.length === 0) {
+              return word;
+            }
+            return alnum.charAt(0).toUpperCase() + alnum.slice(1).toLowerCase();
+          })
+          .join(' ');
+      }
+    }
+  }
+
+  return null;
+}
+
 function detectKind(text: string): ReceiptKind {
   const incomeScore = INCOME_SIGNALS.reduce(
     (score, pattern) => score + (pattern.test(text) ? 1 : 0),
@@ -747,12 +863,19 @@ export function parseReceiptText(
   const kind = options.kind ?? detectKind(text);
   const amount = extractAmount(text);
   const date = extractDateInfo(text, today);
-  const { merchant, service } = extractMerchantInfo(splitLines(text));
-  const description = service
-    ? merchant
-      ? `${service} - ${merchant}`
-      : service
-    : merchant;
+  const detectedProvider = detectProvider(text);
+  const provider = detectedProvider === 'UNKNOWN' ? null : detectedProvider;
+  const lines = splitLines(text);
+  const { merchant: detectedMerchant, service } = extractMerchantInfo(lines);
+  const recipient = extractRecipient(lines);
+  // A labelled recipient/merchant is authoritative; the generic scan can latch
+  // onto a garbled logo fragment (`SSho`) above the wallet brand.
+  const merchant = recipient ?? detectedMerchant;
+  const description = recipient ?? (service ? (detectedMerchant ? `${service} - ${detectedMerchant}` : service) : detectedMerchant);
+
+  if (process.env.EXPO_PUBLIC_DEBUG_RECEIPT_SCAN === '1') {
+    console.log('[receipt-parser] description', { merchant, service, description });
+  }
   const suggestedCategoryName = suggestCategory(text, kind);
   const warnings: string[] = [];
 
@@ -780,8 +903,240 @@ export function parseReceiptText(
     dateConfidence: date.confidence,
     merchant,
     description,
+    provider,
     suggestedCategoryName,
     warnings,
     rawText: text,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Wallet / provider, merchant, transaction type, and category parsing.
+// Receipt images arrive via wallet share intents (GoPay, ShopeePay, Wondr, SeaBank)
+// or via QRIS merchant payments; this pipeline identifies which one it is.
+// ---------------------------------------------------------------------------
+
+export type ReceiptProvider = 'ShopeePay' | 'GoPay' | 'Wondr' | 'SeaBank' | 'UNKNOWN';
+
+export type ReceiptTransactionType = 'QRIS_PAYMENT' | 'TRANSFER' | 'UNKNOWN';
+
+export type ReceiptIdentity = {
+  provider: ReceiptProvider;
+  merchant: string | null;
+  type: ReceiptTransactionType;
+  category: string | null;
+};
+
+const PROVIDER_KEYS: { key: string; name: ReceiptProvider }[] = [
+  { key: 'SHOPEEPAY', name: 'ShopeePay' },
+  { key: 'GOPAY', name: 'GoPay' },
+  { key: 'WONDR', name: 'Wondr' },
+  { key: 'SEABANK', name: 'SeaBank' },
+];
+
+const MERCHANT_LABELS: Record<ReceiptProvider, string[]> = {
+  ShopeePay: ['Merchant Name', 'Transfer To'],
+  GoPay: ['Merchant Name'],
+  Wondr: ['Penerima'],
+  SeaBank: ['Ke'],
+  UNKNOWN: [],
+};
+
+const UNKNOWN_TRANSACTION_TYPE: ReceiptTransactionType = 'UNKNOWN';
+
+/** Trims, collapses whitespace, uppercases — the form used for matching. */
+function normalizeLines(lines: string[]): string {
+  return lines
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0)
+    .map((line) => line.toUpperCase())
+    .join('\n');
+}
+
+/** Detects which wallet or payment rail issued the receipt. */
+export function detectProvider(text: string): ReceiptProvider {
+  for (const { key, name } of PROVIDER_KEYS) {
+    if (new RegExp(`\\b${key}\\b`, 'i').test(text)) {
+      return name;
+    }
+  }
+  return 'UNKNOWN';
+}
+
+/** Cleans a raw merchant string and title-cases it. */
+function cleanMerchantName(value: string): string | null {
+  let cleaned = value.replace(/\bQRIS\b[\s:.-]*/gi, ' ');
+  cleaned = cleaned.replace(
+    /\b(?:seabank|bank|bca|mandiri|bni|account|rekening|nik|nnpwp|npwp)\b[\s:.-]*\d[\d./-]*/gi,
+    ' '
+  );
+  cleaned = cleaned.replace(
+    /\b(?:j[aw]|kota|jakarta|bali|dki|kabupaten|provinsi|sumatera|jawa|daerah)\b[^,\n]{0,40}/gi,
+    ' '
+  );
+  const titleCased = toTitleCase(cleaned).replace(/\s+/g, ' ').trim();
+  return titleCased.length > 0 ? titleCased : null;
+}
+
+/** Value after a label on the same line; falls back to the next line. */
+function lineValue(line: string, label: string): string {
+  const at = line.toUpperCase().indexOf(label.toUpperCase());
+  if (at === -1) {
+    return '';
+  }
+  const after = line.slice(at + label.length);
+  const value = after.split(':')[1] ?? after;
+  return value.trim();
+}
+
+/**
+ * Merchant: label → value with provider-specific fallbacks, wrapped-value
+ * joining, and a name-like fallback before Rincian/Status.
+ */
+function extractMerchant(lines: string[], provider: ReceiptProvider): string | null {
+  const labels = MERCHANT_LABELS[provider];
+  const labelSet = new Set(labels.map((label) => label.toUpperCase()));
+
+  const isKnownLabel = (line: string) => labelSet.has(line.trim().toUpperCase());
+
+  for (const label of labels) {
+    const at = lines.findIndex(
+      (line) => line.trim().toUpperCase() === label.toUpperCase()
+    );
+    if (at === -1) {
+      continue;
+    }
+
+    let value = lineValue(lines[at], label);
+    if (!value) {
+      value = lines[at + 1]?.trim() ?? '';
+    }
+
+    if (value) {
+      let guard = 0;
+      while (guard < lines.length) {
+        const nextIndex = at + 1 + guard;
+        const next = lines[nextIndex];
+        if (!next) {
+          break;
+        }
+        const nextTrimmed = next.trim();
+        if (
+          !nextTrimmed ||
+          isKnownLabel(next) ||
+          /^\d/.test(nextTrimmed) ||
+          nextTrimmed.length > 4
+        ) {
+          break;
+        }
+        value = `${value} ${nextTrimmed}`.trim();
+        guard += 1;
+      }
+
+      const cleaned = cleanMerchantName(value);
+      if (cleaned) {
+        return cleaned;
+      }
+    }
+  }
+
+  const stopPattern =
+    /(?:RINCIAN|STATUS|TOTAL|JUMLAH|GRAND|SUB\s*TOTAL|TAX|SERVICE|KEMBALIAN|KEMBALI|BAYAR|TAGIHAN|TRANSAKSI|STRUK|INVOICE|NOTA|FAKTUR|KWITANSI)/i;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || /^\d/.test(trimmed)) {
+      continue;
+    }
+    if (stopPattern.test(trimmed)) {
+      break;
+    }
+    const cleaned = cleanMerchantName(trimmed);
+    if (cleaned) {
+      return cleaned;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Transaction type: score QRIS payment vs transfer signals, pick the highest.
+ * Ties resolve to UNKNOWN.
+ */
+export function detectTransactionType(text: string): ReceiptTransactionType {
+  let qrIsScore = 0;
+  const qrIsSignals = ['MERCHANT PAN', 'QRIS RRN', 'TERMINAL ID', 'MERCHANT ID'];
+  if (qrIsSignals.some((signal) => text.includes(signal))) {
+    qrIsScore += 2;
+  }
+  if (/TIPE|METODE TRANSAKSI/i.test(text) && /QRIS/i.test(text)) {
+    qrIsScore += 2;
+  }
+  if (text.includes('PEMBAYARAN QRIS')) {
+    qrIsScore += 2;
+  }
+  if (text.includes('ACQUIRER')) {
+    qrIsScore += 1;
+  }
+
+  let transferScore = 0;
+  const transferSignals = ['TRANSFER TO', 'TRANSFER FROM', 'TRANSFER AMOUNT'];
+  if (transferSignals.some((signal) => text.includes(signal))) {
+    transferScore += 3;
+  }
+  const bankTransfer = /(?:BANK|SEABANK|BNI)\s*:\s*\d{8,}/.test(text) && !text.includes('MERCHANT PAN');
+  if (bankTransfer) {
+    transferScore += 2;
+  }
+
+  if (qrIsScore > transferScore) {
+    return 'QRIS_PAYMENT';
+  }
+  if (transferScore > qrIsScore) {
+    return 'TRANSFER';
+  }
+  return UNKNOWN_TRANSACTION_TYPE;
+}
+
+const QRIS_CATEGORY_RULES: { name: string; keywords: RegExp[] }[] = [
+  { name: 'Food & Drink', keywords: [/\b(?:warteg|kantin|canteen|warung|resto|restoran|cafe|teh|kopi)\b/i] },
+  { name: 'Groceries', keywords: [/\b(?:idm|indomaret|alfamart|swasembada|minimarket)\b/i] },
+  { name: 'Health', keywords: [/\b(?:apotek|pharmacy)\b/i] },
+  { name: 'Transport', keywords: [/\b(?:parkir|parking|spbu|pertamina)\b/i] },
+];
+
+/**
+ * Category: transfers are person-to-person and skip merchant rules;
+ * QRIS payments map the merchant to a spending category.
+ */
+export function categorizeMerchant(
+  merchant: string | null,
+  type: ReceiptTransactionType
+): string | null {
+  if (type === 'TRANSFER') {
+    return 'Transfer (P2P)';
+  }
+  if (!merchant) {
+    return 'Uncategorized';
+  }
+  const upperMerchant = merchant.toUpperCase();
+  for (const rule of QRIS_CATEGORY_RULES) {
+    if (rule.keywords.some((pattern) => pattern.test(upperMerchant))) {
+      return rule.name;
+    }
+  }
+  return 'Uncategorized';
+}
+
+/**
+ * Parses receipt lines into provider, merchant, transaction type, and category.
+ */
+export function parseReceipt(lines: string[]): ReceiptIdentity {
+  const text = normalizeLines(lines);
+  const provider = detectProvider(text);
+  const merchant = extractMerchant(lines, provider);
+  const type = detectTransactionType(text);
+  const category = categorizeMerchant(merchant, type);
+
+  return { provider, merchant, type, category };
 }

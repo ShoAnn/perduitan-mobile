@@ -93,6 +93,7 @@ type ExpenseInput = {
   amountCents: number;
   description: string;
   occurredOn: Date;
+  bank: string | null;
 };
 
 /**
@@ -105,6 +106,7 @@ export function buildExpensePayload({
   amountCents,
   description,
   occurredOn,
+  bank,
 }: ExpenseInput): TransactionCreate {
   const trimmedDescription = description.trim();
 
@@ -113,6 +115,7 @@ export function buildExpensePayload({
     category_id: categoryId,
     amount_cents: -Math.abs(amountCents),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
+    bank: bank?.trim() ? bank.trim() : null,
     occurred_on: toDateString(occurredOn),
   };
 }

@@ -62,6 +62,7 @@ export default function AddIncomeScreen() {
     categoryName?: string;
     scanned?: string;
     scanNotice?: string;
+    bank?: string;
   }>();
   const db = useSQLiteContext();
 
@@ -100,6 +101,7 @@ export default function AddIncomeScreen() {
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(initialAccountId);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [description, setDescription] = useState(() => params.description ?? '');
+  const [bank, setBank] = useState(params.bank ?? '');
   const descriptionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollOffsetRef = useRef(0);
@@ -393,6 +395,10 @@ export default function AddIncomeScreen() {
         }
       }
 
+      if (receipt.provider) {
+        setBank(receipt.provider);
+      }
+
       setScanned(true);
       playScanGlow();
 
@@ -438,6 +444,7 @@ export default function AddIncomeScreen() {
         category_id: categoryId,
         amount_cents: Math.abs(amountCents),
         description: description.trim() || undefined,
+        bank: bank.trim() || null,
         occurred_on: `${effectiveDate.getFullYear()}-${String(effectiveDate.getMonth() + 1).padStart(2, '0')}-${String(effectiveDate.getDate()).padStart(2, '0')}`,
       });
       await refreshLastUsedAccountId(db).catch((error: unknown) => {
@@ -618,6 +625,17 @@ export default function AddIncomeScreen() {
                   open={activePanel === 'category'}
                   glow={scanGlow}
                   onManagePress={handleManageCategories}
+                />
+              </View>
+
+              <View>
+                <TextField
+                  label={t('forms.bank')}
+                  value={bank}
+                  onChangeText={(value) => {
+                    setBank(value);
+                  }}
+                  glow={scanGlow}
                 />
               </View>
 

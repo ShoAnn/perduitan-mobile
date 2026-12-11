@@ -1,4 +1,12 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider,
+  usePathname,
+  useRootNavigationState,
+  useRouter,
+} from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import { Suspense, useEffect } from 'react';
@@ -29,10 +37,16 @@ export default function RootLayout() {
         // navigation in shared-receipt (double replace, form route lost).
         // shared-receipt owns navigation after a manual reset.
       }}>
-      <ShareIntentRedirect />
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <Suspense fallback={<DatabaseFallback />}>
           <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded} useSuspense>
+            {/*
+             * Must live inside SQLiteProvider: it suspends until the database
+             * is ready, so on a cold-start share this only mounts once the
+             * <Stack> below exists. Rendering it outside let the redirect fire
+             * before any navigator was mounted, so the app stayed on home.
+             */}
+            <ShareIntentRedirect />
             <Stack>
               <Stack.Screen name="index" options={{ headerShown: true, title: '' }} />
               <Stack.Screen name="add-income" options={{ title: t('navigation.addIncome') }} />
@@ -78,14 +92,24 @@ function ShareIntentRedirect() {
   const { isReady, hasShareIntent } = useShareIntentContext();
   const router = useRouter();
   const pathname = usePathname();
+  // Wait for the root navigator to have state before replacing the route;
+  // otherwise the action is dropped and the app stays wherever it started.
+  const navigationReady = Boolean(useRootNavigationState()?.key);
 
   useEffect(() => {
-    if (!isReady || !hasShareIntent || pathname === '/shared-receipt') {
+    if (!isReady || !hasShareIntent) {
+      return;
+    }
+    if (!navigationReady) {
+      logShareIntent('share intent waiting for navigator');
+      return;
+    }
+    if (pathname === '/shared-receipt') {
       return;
     }
     logShareIntent('routing to /shared-receipt from', pathname);
     router.replace('/shared-receipt');
-  }, [isReady, hasShareIntent, pathname, router]);
+  }, [isReady, hasShareIntent, navigationReady, pathname, router]);
 
   return null;
 }

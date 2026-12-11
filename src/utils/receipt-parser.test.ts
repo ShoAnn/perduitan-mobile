@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 
-import { parseAmountToken, parseReceiptText } from '@/utils/receipt-parser';
+import { categorizeMerchant, detectProvider, detectTransactionType, parseAmountToken, parseReceipt, parseReceiptText } from '@/utils/receipt-parser';
 
 /** Fixed "today" so future-date rejection is deterministic. */
 const TODAY = new Date(2026, 9, 29);
@@ -188,6 +188,23 @@ describe('parseReceiptText', () => {
     expect(receipt.description).toBe('Warteg Pesona 21, TJ PRIO');
   });
 
+  it('selects the recipient as the description for a Wondr QRIS payment', () => {
+    const receipt = parse([
+      'Wondr',
+      'Pembayaran QRIS berhasil',
+      'Rp6.000',
+      '30 Nov 2026• 10:14:20 WIB.',
+      'Ref ID: 20261130101306000999',
+      'Penerima',
+      'KANTIN TEHH RINA',
+      'JAKARTA UTARA, 14240, ID',
+      'Sumber dana',
+      'M SHOKHIBUL ANWAR',
+    ].join('\n'));
+
+    expect(receipt.description).toBe('Kantin Tehh Rina');
+  });
+
   it('does not treat a savings or cashback line as the merchant', () => {
     const receipt = parse(['Rp14.000', 'Anda menyimpan 14'].join('\n'));
 
@@ -220,10 +237,129 @@ describe('parseReceiptText', () => {
     expect(receipt.warnings.length).toBeGreaterThan(0);
   });
 
+  it('reads a ShopeePay QRIS receipt despite a garbled logo and cashback promo', () => {
+    const receipt = parseReceiptText(
+      [
+        'SSho',
+        'S ShopeePay',
+        'SShopee Rp 3.000',
+        'Successful',
+        'Completed Time: 11 Dec 2026, 01:23PM',
+        'Merchant Name KANTIN TEHH RINA',
+        'Payment Method SPayLater Instalment - 1',
+        'month(s)',
+        'Transaction SN AT7W76buWS3Q8',
+        'Acquirer Bank BNI',
+        'Merchant JAKARTA UTARA',
+        'Location',
+        'Merchant PAN 9360000915046951289',
+        'Customer PAN 9360091820154110554',
+        'RRN ShopeePa AX4U1MM5Q5IF',
+        'Download ShopeePay App',
+        'Cashback Saldo up to',
+        'Rp100.000',
+        'Download on the GET IT ON',
+        'App Store Google Play',
+        'ShopeePay is licensed and monitored by Bank Indonesia.',
+        '*Fee (If Any) Incl. VAT',
+        'PT Airpay International Indonesia',
+        'Sopo Del Office Tower & Lifestyle, Lantai 11,',
+        'Jalan Mega Kuningan Barat IllI Lot 10.1-6',
+        'Kawasan Mega Kuningan, Setiabudi,',
+        'eePay Jakarta Selatan 12950',
+        'NPWP: 74.557.562.1-031.000',
+      ].join('\n'),
+      { kind: 'expense', today: new Date(2026, 11, 12) }
+    );
+
+    expect(receipt.amountCents).toBe(300000);
+    expect(receipt.amountConfidence).toBe('high');
+    expect(receipt.provider).toBe('ShopeePay');
+    expect(receipt.occurredOn).toBe('2026-12-11');
+    expect(receipt.merchant).toBe('Kantin Tehh Rina');
+    expect(receipt.description).toBe('Kantin Tehh Rina');
+    expect(receipt.suggestedCategoryName).toBe('Dining Out');
+  });
+
   it('rejects dates in the future', () => {
     const receipt = parse(['TOKO MAJU', 'TOTAL 10.000', '25/12/2026'].join('\n'));
 
     expect(receipt.occurredOn).toBeNull();
+  });
+});
+
+describe('provider detection', () => {
+  it('detects known wallets', () => {
+    expect(detectProvider('GOPAY Rp 14.000')).toBe('GoPay');
+    expect(detectProvider('SHOPEEPAY Merchant Name')).toBe('ShopeePay');
+    expect(detectProvider('WONDR Penerima')).toBe('Wondr');
+    expect(detectProvider('SEABANK Ke: 90123456789012')).toBe('SeaBank');
+  });
+
+  it('returns unknown when no provider key appears', () => {
+    expect(detectProvider('TOKO MAJU TOTAL 45.500')).toBe('UNKNOWN');
+  });
+});
+
+describe('transaction type detection', () => {
+  it('flags QRIS payments', () => {
+    expect(detectTransactionType('QRIS MERCHANT PAN 1234567890123 PEMBAYARAN QRIS')).toBe('QRIS_PAYMENT');
+  });
+
+  it('flags transfers over QRIS signals', () => {
+    expect(detectTransactionType('SHOPEEPAY TRANSFER TO: BPK BUDI TRANSFER AMOUNT RP 1.500.000')).toBe('TRANSFER');
+  });
+
+  it('resolves ties to unknown', () => {
+    expect(detectTransactionType('TOKO MAJU TOTAL 45.500')).toBe('UNKNOWN');
+  });
+});
+
+describe('categorizeMerchant', () => {
+  it('maps transfers to person-to-person', () => {
+    expect(categorizeMerchant('Budi Santoso', 'TRANSFER')).toBe('Transfer (P2P)');
+  });
+
+  it('maps QRIS merchants to a category', () => {
+    expect(categorizeMerchant('Warteg Pesona', 'QRIS_PAYMENT')).toBe('Food & Drink');
+    expect(categorizeMerchant('Indomaret', 'QRIS_PAYMENT')).toBe('Groceries');
+  });
+
+  it('falls back to Uncategorized', () => {
+    expect(categorizeMerchant('Some Random Shop', 'QRIS_PAYMENT')).toBe('Uncategorized');
+    expect(categorizeMerchant(null, 'QRIS_PAYMENT')).toBe('Uncategorized');
+  });
+});
+
+describe('parseReceipt', () => {
+  it('parses a GoPay receipt into provider, merchant, type, category', () => {
+    const parsed = parseReceipt([
+      'GOPAY',
+      'MERCHANT NAME',
+      'WARTEG PESONA 21, TJ PRIO',
+      'Rp 14.000',
+      'QRIS RRN 1234567890',
+    ]);
+
+    expect(parsed.provider).toBe('GoPay');
+    expect(parsed.merchant).toBe('Warteg Pesona 21, TJ PRIO');
+    expect(parsed.type).toBe('QRIS_PAYMENT');
+    expect(parsed.category).toBe('Food & Drink');
+  });
+
+  it('parses a ShopeePay receipt into provider, merchant, type, category', () => {
+    const parsed = parseReceipt([
+      'SHOPEEPAY',
+      'Merchant Name',
+      'Warung Makansur',
+      'Transfer To: Bpk Budi',
+      'Rp 10.000',
+    ]);
+
+    expect(parsed.provider).toBe('ShopeePay');
+    expect(parsed.merchant).toBe('Warung Makansur');
+    expect(parsed.type).toBe('TRANSFER');
+    expect(parsed.category).toBe('Transfer (P2P)');
   });
 });
 

@@ -57,6 +57,7 @@
     "account": "Account",
     "category": "Category",
     "description": "Description",
+    "bank": "Bank",
     "name": "Name",
     "type": "Type",
     "currency": "Currency",
