@@ -57,7 +57,7 @@
     "account": "Account",
     "category": "Category",
     "description": "Description",
-    "bank": "Bank",
+    "provider": "Provider",
     "name": "Name",
     "type": "Type",
     "currency": "Currency",
@@ -231,7 +231,11 @@
     "theme": "Appearance",
     "system": "System",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "sharedReceipt": "Shared receipts",
+    "sharedReceiptAsk": "Ask every time",
+    "sharedReceiptExpense": "Always add as expense",
+    "sharedReceiptIncome": "Always add as income"
   },
   "share": {
     "title": "Import receipt",

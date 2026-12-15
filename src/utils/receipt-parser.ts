@@ -953,14 +953,33 @@ function normalizeLines(lines: string[]): string {
     .join('\n');
 }
 
+/**
+ * Lines naming a payment processor or funding source rather than the
+ * wallet/bank that issued the receipt (`Nama Acquirer ShopeePay` on a
+ * SeaBank receipt). Brands mentioned there must not win provider detection.
+ */
+const NON_ISSUER_PROVIDER_LINE =
+  /\b(?:acquirer|akuirer|sumber\s*dana|funding\s*source|source\s*of\s*funds)\b/i;
+
 /** Detects which wallet or payment rail issued the receipt. */
 export function detectProvider(text: string): ReceiptProvider {
+  // The issuer's brand sits at the top of the receipt (usually the logo
+  // line), so the earliest surviving mention wins; acquirer/funding-source
+  // lines are excluded because they name a processor, not the issuer.
+  const searchable = text
+    .split(/\r?\n/)
+    .filter((line) => !NON_ISSUER_PROVIDER_LINE.test(line))
+    .join('\n');
+
+  let best: { name: ReceiptProvider; index: number } | null = null;
   for (const { key, name } of PROVIDER_KEYS) {
-    if (new RegExp(`\\b${key}\\b`, 'i').test(text)) {
-      return name;
+    const index = searchable.search(new RegExp(`\\b${key}\\b`, 'i'));
+    if (index !== -1 && (best === null || index < best.index)) {
+      best = { name, index };
     }
   }
-  return 'UNKNOWN';
+
+  return best?.name ?? 'UNKNOWN';
 }
 
 /** Cleans a raw merchant string and title-cases it. */

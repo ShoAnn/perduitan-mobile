@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import {
+  sharedReceiptKindToImport,
+  useSharedReceiptKind,
+} from '@/hooks/use-shared-receipt-kind';
 import { useTheme } from '@/hooks/use-theme';
 import type { ReceiptKind } from '@/utils/receipt-parser';
 import { receiptScanUnavailableKey, scanReceiptFromUri } from '@/utils/receipt-scan';
@@ -22,9 +26,11 @@ export default function SharedReceiptScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { isReady, shareIntent, resetShareIntent } = useShareIntentContext();
+  const [sharedReceiptKind] = useSharedReceiptKind();
   const [isScanning, setIsScanning] = useState(false);
   const [hasImported, setHasImported] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoImportStarted = useRef(false);
 
   const files = shareIntent.files ?? [];
   const image = files.find((file) => file.mimeType?.startsWith('image/')) ?? files[0];
@@ -48,7 +54,7 @@ export default function SharedReceiptScreen() {
     logShareIntent('payload received', { isReady, fingerprint });
   }, [isReady, shareIntent]);
 
-  const handleImport = async (kind: ReceiptKind) => {
+  const handleImport = useCallback(async (kind: ReceiptKind) => {
     if (!image || isScanning) {
       return;
     }
@@ -112,9 +118,19 @@ export default function SharedReceiptScreen() {
       pathname: kind === 'income' ? '/add-income' : '/add-expense',
       params,
     });
-  };
+  }, [image, isScanning, resetShareIntent, t]);
 
-  if (!isReady || hasImported) {
+  // A saved preference can skip the expense/income prompt entirely.
+  const autoImportKind = sharedReceiptKindToImport(sharedReceiptKind);
+  useEffect(() => {
+    if (!autoImportKind || autoImportStarted.current || !isReady || !image) {
+      return;
+    }
+    autoImportStarted.current = true;
+    void handleImport(autoImportKind);
+  }, [autoImportKind, handleImport, image, isReady]);
+
+  if (!isReady || hasImported || (autoImportKind && image && !error)) {
     return (
       <ThemedView style={styles.centered}>
         <ActivityIndicator />

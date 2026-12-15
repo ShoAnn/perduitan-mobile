@@ -9,6 +9,11 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { THEME_MODES, useThemeMode, type ThemeMode } from '@/hooks/use-theme-mode';
+import {
+  SHARED_RECEIPT_KINDS,
+  useSharedReceiptKind,
+  type SharedReceiptKind,
+} from '@/hooks/use-shared-receipt-kind';
 import { setAppLanguage, SUPPORTED_LANGUAGES, type AppLanguage } from '@/i18n';
 
 const LANGUAGE_LABEL_KEYS: Record<AppLanguage, string> = {
@@ -22,13 +27,20 @@ const THEME_LABEL_KEYS: Record<ThemeMode, string> = {
   dark: 'settings.dark',
 };
 
-type OpenPicker = 'language' | 'theme' | null;
+const SHARED_RECEIPT_LABEL_KEYS: Record<SharedReceiptKind, string> = {
+  ask: 'settings.sharedReceiptAsk',
+  expense: 'settings.sharedReceiptExpense',
+  income: 'settings.sharedReceiptIncome',
+};
+
+type OpenPicker = 'language' | 'theme' | 'sharedReceipt' | null;
 
 export default function SettingsScreen() {
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const current: AppLanguage = (i18n.language ?? 'en').startsWith('id') ? 'id' : 'en';
   const [themeMode, setThemeMode] = useThemeMode();
+  const [sharedReceiptKind, setSharedReceiptKind] = useSharedReceiptKind();
   const [openPicker, setOpenPicker] = useState<OpenPicker>(null);
 
   const languageOptions = SUPPORTED_LANGUAGES.map((language) => ({
@@ -41,6 +53,11 @@ export default function SettingsScreen() {
     label: t(THEME_LABEL_KEYS[mode]),
   }));
 
+  const sharedReceiptOptions = SHARED_RECEIPT_KINDS.map((kind) => ({
+    value: kind,
+    label: t(SHARED_RECEIPT_LABEL_KEYS[kind]),
+  }));
+
   const handleLanguageSelect = (value: AppLanguage) => {
     setAppLanguage(value);
     setOpenPicker(null);
@@ -48,6 +65,11 @@ export default function SettingsScreen() {
 
   const handleThemeSelect = (value: ThemeMode) => {
     setThemeMode(value);
+    setOpenPicker(null);
+  };
+
+  const handleSharedReceiptSelect = (value: SharedReceiptKind) => {
+    setSharedReceiptKind(value);
     setOpenPicker(null);
   };
 
@@ -130,6 +152,53 @@ export default function SettingsScreen() {
                     <Pressable
                       key={option.value}
                       onPress={() => handleThemeSelect(option.value)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={option.label}
+                      style={({ pressed }) => [
+                        styles.menuItem,
+                        selected && { backgroundColor: theme.backgroundSelected },
+                        pressed && styles.pressed,
+                      ]}>
+                      <ThemedText type={selected ? 'smallBold' : 'default'}>
+                        {option.label}
+                      </ThemedText>
+                      {selected ? (
+                        <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          ✓
+                        </ThemedText>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.fieldWrapper}>
+            <SelectField
+              label={t('settings.sharedReceipt')}
+              value={t(SHARED_RECEIPT_LABEL_KEYS[sharedReceiptKind])}
+              onPress={() => togglePicker('sharedReceipt')}
+              open={openPicker === 'sharedReceipt'}
+            />
+
+            {openPicker === 'sharedReceipt' ? (
+              <View
+                style={[
+                  styles.menu,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.backgroundSelected,
+                  },
+                ]}>
+                {sharedReceiptOptions.map((option) => {
+                  const selected = option.value === sharedReceiptKind;
+
+                  return (
+                    <Pressable
+                      key={option.value}
+                      onPress={() => handleSharedReceiptSelect(option.value)}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
                       accessibilityLabel={option.label}

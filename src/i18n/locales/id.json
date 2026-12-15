@@ -57,7 +57,7 @@
     "account": "Akun",
     "category": "Kategori",
     "description": "Deskripsi",
-    "bank": "Bank",
+    "provider": "Provider",
     "name": "Nama",
     "type": "Jenis",
     "currency": "Mata uang",
@@ -229,7 +229,11 @@
     "theme": "Tampilan",
     "system": "Sistem",
     "light": "Terang",
-    "dark": "Gelap"
+    "dark": "Gelap",
+    "sharedReceipt": "Struk yang dibagikan",
+    "sharedReceiptAsk": "Tanya setiap kali",
+    "sharedReceiptExpense": "Selalu tambah sebagai pengeluaran",
+    "sharedReceiptIncome": "Selalu tambah sebagai pemasukan"
   },
   "share": {
     "title": "Impor struk",

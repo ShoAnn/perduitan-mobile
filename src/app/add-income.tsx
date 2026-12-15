@@ -630,7 +630,7 @@ export default function AddIncomeScreen() {
 
               <View>
                 <TextField
-                  label={t('forms.bank')}
+                  label={t('forms.provider')}
                   value={bank}
                   onChangeText={(value) => {
                     setBank(value);

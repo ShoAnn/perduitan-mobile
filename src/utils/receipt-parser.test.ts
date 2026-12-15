@@ -299,6 +299,61 @@ describe('provider detection', () => {
   it('returns unknown when no provider key appears', () => {
     expect(detectProvider('TOKO MAJU TOTAL 45.500')).toBe('UNKNOWN');
   });
+
+  it('prefers the earliest brand mention over key order', () => {
+    const text = ['SEABANK', 'Pembayaran via GOPAY', 'Total Rp 10.000'].join('\n');
+
+    expect(detectProvider(text)).toBe('SeaBank');
+  });
+
+  it('ignores brands named on acquirer lines', () => {
+    const text = [
+      'Nama Acquirer ShopeePay',
+      'SeaBank',
+      'Metode Pembayaran SeaBank',
+    ].join('\n');
+
+    expect(detectProvider(text)).toBe('SeaBank');
+  });
+
+  it('ignores brands named as the funding source', () => {
+    const text = ['Sumber Dana: GOPAY', 'WONDR', 'Penerima Budi'].join('\n');
+
+    expect(detectProvider(text)).toBe('Wondr');
+  });
+
+  it('returns unknown when only an acquirer brand appears', () => {
+    const text = ['Nama Acquirer ShopeePay', 'Total Rp 10.000'].join('\n');
+
+    expect(detectProvider(text)).toBe('UNKNOWN');
+  });
+
+  it('detects the issuer in a SeaBank receipt naming ShopeePay as acquirer', () => {
+    // Raw OCR from the seabank.jpeg device sample.
+    const text = [
+      'SeaBank',
+      'Bukti Transaksi',
+      'Rp 34.400',
+      'Dari M. Shokhibul Anwar',
+      '9 SeaBank: ********2432',
+      'Ke E QRIS IDM FAZP SWASEMBADA',
+      'KOTA JAKARTA',
+      'Nama Acquirer ShopeePay',
+      'Metode Pembayaran SeaBank',
+      'Jumlah Rp 34.400',
+      'No. Transaksi QRIS261121F20003H28D4UEDZ',
+      'MF7JA',
+      'No. Referensi AX4UEDZMF7JA',
+      'Terminal ID 0000000021639236',
+      'Metode Transaksi QRIS',
+      'Waktu Transaksi 21 Nov 2026, 15:30',
+      'Butuh Bantuan?',
+      'Resi ini merupakan bukti transaksi yang sah.',
+    ].join('\n');
+
+    expect(detectProvider(text)).toBe('SeaBank');
+    expect(parseReceiptText(text, { kind: 'expense' }).provider).toBe('SeaBank');
+  });
 });
 
 describe('transaction type detection', () => {
