@@ -134,8 +134,8 @@ const MERCHANT_IGNORE =
 
 /**
  * Wallet and payment-app brands rendered as a logo line (for example the `gopay`
- * on a GoPay receipt). Skipped in favour of a real business name, but kept as a
- * last resort so a brand-only receipt still yields something.
+ * on a GoPay receipt). Skipped in favour of a real business name when picking
+ * the merchant; also used to spot the prominent amount under a wallet logo.
  */
 const PAYMENT_APP_BRAND =
   /\b(?:gopay|gojek|go-pay|ovo|dana|shopeepay|shopee\s*pay|linkaja|qris|flip|jenius|seabank)\b/i;
@@ -744,41 +744,50 @@ function isMerchantCandidate(line: string): boolean {
   return letterCount / line.length >= 0.5;
 }
 
-function extractMerchantInfo(lines: string[]): {
-  merchant: string | null;
-  service: string | null;
-} {
+/**
+ * First business-like line in the receipt header that is not a wallet brand
+ * logo line (`gopay` on a GoPay receipt names the service, not the merchant).
+ * Original OCR case is preserved.
+ */
+function extractDetectedMerchant(lines: string[]): string | null {
   const window = lines.slice(0, 10).map((raw) => raw.replace(/\s+/g, ' ').trim());
+  const merchant = window.find(
+    (line) => !PAYMENT_APP_BRAND.test(line) && isMerchantCandidate(line)
+  );
 
-  // The wallet/app brand line (`gopay`) names the service, while the first
-  // other business-like line names the merchant. Both are kept so the
-  // description can read `Gopay - Warteg Pesona 21`.
-  const service = window.find((line) => PAYMENT_APP_BRAND.test(line) && isMerchantCandidate(line));
-  const merchant = window.find((line) => !PAYMENT_APP_BRAND.test(line) && isMerchantCandidate(line));
-
-  return {
-    merchant: merchant ? toTitleCase(merchant) : null,
-    service: service ? toTitleCase(service) : null,
-  };
+  return merchant ?? null;
 }
 
-const RECIPIENT_LABELS: { label: RegExp }[] = [
-  { label: /^penerima\b/i },
-  { label: /^merchant\s*name\b/i },
-  { label: /^transfer\s*to\b/i },
-  { label: /^ke(?:\s*:|\s*$)/i },
+const RECIPIENT_LABELS: RegExp[] = [
+  /^penerima\b/i,
+  /^merchant\s*name\b/i,
+  /^transfer\s*to\b/i,
 ];
 
 /**
- * Wallet QRIS receipts name the paying recipient under a provider-specific
- * label (`Penerima`, `Merchant Name`, `Transfer To`, `Ke`); that recipient is
- * the counterparty and becomes the transaction description. The value may be
- * on the same line (`Merchant Name KANTIN TEHH RINA`) or the next one.
- * Funding sources like `Sumber Dana` or wallet names like `Wondr` are context,
- * not the counterparty, so they must not become the description.
+ * SeaBank rows name the recipient under a bare `Ke` label
+ * (`Ke QRIS IDM ...`, no colon). `Ke` is a common word/prefix, so this
+ * label only applies to receipts detected as SeaBank, and the word
+ * boundary keeps words like `Kembalian` from matching.
  */
-function extractRecipient(lines: string[]): string | null {
-  for (const { label } of RECIPIENT_LABELS) {
+const SEABANK_RECIPIENT_LABEL = /^ke\b/i;
+
+/**
+ * Wallet QRIS receipts name the paying recipient under a provider-specific
+ * label (`Penerima`, `Merchant Name`, `Transfer To`; SeaBank uses `Ke`);
+ * that recipient is the counterparty and becomes the transaction
+ * description. The value may be on the same line
+ * (`Merchant Name KANTIN TEHH RINA`) or the next one. Funding sources
+ * like `Sumber Dana` or wallet names like `Wondr` are context, not the
+ * counterparty, so they must not become the description.
+ */
+function extractRecipient(lines: string[], provider: ReceiptProvider): string | null {
+  const labels =
+    provider === 'SeaBank'
+      ? [...RECIPIENT_LABELS, SEABANK_RECIPIENT_LABEL]
+      : RECIPIENT_LABELS;
+
+  for (const label of labels) {
     for (let at = 0; at < lines.length; at += 1) {
       const trimmed = lines[at].trim();
       const match = trimmed.match(label);
@@ -790,24 +799,19 @@ function extractRecipient(lines: string[]): string | null {
         .slice(match[0].length)
         .replace(/^[\s:.-]+/, '')
         .trim();
-      const value = inline || (lines[at + 1]?.trim() ?? '');
+      const rawValue = inline || (lines[at + 1]?.trim() ?? '');
+      // OCR reads the merchant icon beside the label as a lone letter
+      // (`Ke E QRIS IDM ...`); drop it before the QRIS merchant name.
+      const value = rawValue.replace(/^[A-Za-z]\s+(?=QRIS\b)/i, '');
 
       if (!value || /^\d/.test(value)) {
         continue;
       }
 
-      const cleaned = cleanMerchantName(value);
+      // Keep the original case exactly as OCR read it.
+      const cleaned = cleanMerchantName(value, { preserveCase: true });
       if (cleaned) {
-        return cleaned
-          .split(/\s+/)
-          .map((word) => {
-            const alnum = word.replace(/[^a-zA-Z0-9]/g, '');
-            if (alnum.length === 0) {
-              return word;
-            }
-            return alnum.charAt(0).toUpperCase() + alnum.slice(1).toLowerCase();
-          })
-          .join(' ');
+        return cleaned;
       }
     }
   }
@@ -866,15 +870,16 @@ export function parseReceiptText(
   const detectedProvider = detectProvider(text);
   const provider = detectedProvider === 'UNKNOWN' ? null : detectedProvider;
   const lines = splitLines(text);
-  const { merchant: detectedMerchant, service } = extractMerchantInfo(lines);
-  const recipient = extractRecipient(lines);
+  const detectedMerchant = extractDetectedMerchant(lines);
+  const recipient = extractRecipient(lines, detectedProvider);
   // A labelled recipient/merchant is authoritative; the generic scan can latch
   // onto a garbled logo fragment (`SSho`) above the wallet brand.
   const merchant = recipient ?? detectedMerchant;
-  const description = recipient ?? (service ? (detectedMerchant ? `${service} - ${detectedMerchant}` : service) : detectedMerchant);
+  // Description shows the merchant only — no wallet-brand prefix.
+  const description = merchant;
 
   if (process.env.EXPO_PUBLIC_DEBUG_RECEIPT_SCAN === '1') {
-    console.log('[receipt-parser] description', { merchant, service, description });
+    console.log('[receipt-parser] description', { merchant, description });
   }
   const suggestedCategoryName = suggestCategory(text, kind);
   const warnings: string[] = [];
@@ -982,8 +987,11 @@ export function detectProvider(text: string): ReceiptProvider {
   return best?.name ?? 'UNKNOWN';
 }
 
-/** Cleans a raw merchant string and title-cases it. */
-function cleanMerchantName(value: string): string | null {
+/** Cleans a raw merchant string; title-cases it unless preserveCase is set. */
+function cleanMerchantName(
+  value: string,
+  options: { preserveCase?: boolean } = {}
+): string | null {
   let cleaned = value.replace(/\bQRIS\b[\s:.-]*/gi, ' ');
   cleaned = cleaned.replace(
     /\b(?:seabank|bank|bca|mandiri|bni|account|rekening|nik|nnpwp|npwp)\b[\s:.-]*\d[\d./-]*/gi,
@@ -993,8 +1001,9 @@ function cleanMerchantName(value: string): string | null {
     /\b(?:j[aw]|kota|jakarta|bali|dki|kabupaten|provinsi|sumatera|jawa|daerah)\b[^,\n]{0,40}/gi,
     ' '
   );
-  const titleCased = toTitleCase(cleaned).replace(/\s+/g, ' ').trim();
-  return titleCased.length > 0 ? titleCased : null;
+  const normalized = options.preserveCase ? cleaned : toTitleCase(cleaned);
+  const result = normalized.replace(/\s+/g, ' ').trim();
+  return result.length > 0 ? result : null;
 }
 
 /** Value after a label on the same line; falls back to the next line. */

@@ -64,8 +64,8 @@ describe('parseReceiptText', () => {
     expect(receipt.amountCents).toBe(4550000);
     expect(receipt.amountConfidence).toBe('high');
     expect(receipt.occurredOn).toBe('2026-10-21');
-    expect(receipt.merchant).toBe('Indomaret');
-    expect(receipt.description).toBe('Indomaret');
+    expect(receipt.merchant).toBe('INDOMARET');
+    expect(receipt.description).toBe('INDOMARET');
     expect(receipt.suggestedCategoryName).toBe('Groceries');
     expect(receipt.kind).toBe('expense');
   });
@@ -170,13 +170,21 @@ describe('parseReceiptText', () => {
     }
   );
 
-  it('keeps the wallet brand in the description alongside the merchant', () => {
+  it('shows only the merchant in the description, without the wallet brand', () => {
     const receipt = parse(
       ['gopay', 'Rp14.000', 'WARTEG PESONA 21, TJ PRIO', 'Anda menyimpan 14'].join('\n')
     );
 
-    expect(receipt.merchant).toBe('Warteg Pesona 21, TJ PRIO');
-    expect(receipt.description).toBe('Gopay - Warteg Pesona 21, TJ PRIO');
+    expect(receipt.merchant).toBe('WARTEG PESONA 21, TJ PRIO');
+    expect(receipt.description).toBe('WARTEG PESONA 21, TJ PRIO');
+  });
+
+  it('leaves the description empty when only the wallet brand appears', () => {
+    const receipt = parse(['gopay', 'Rp14.000', 'Anda menyimpan 14'].join('\n'));
+
+    expect(receipt.merchant).toBeNull();
+    expect(receipt.description).toBeNull();
+    expect(receipt.warnings).toContain('receipt.warnings.merchantMissing');
   });
 
   it('keeps a business name that contains a branch number', () => {
@@ -184,8 +192,8 @@ describe('parseReceiptText', () => {
       ['Rp14.000', 'WARTEG PESONA 21, TJ PRIO', 'Anda menyimpan 14'].join('\n')
     );
 
-    expect(receipt.merchant).toBe('Warteg Pesona 21, TJ PRIO');
-    expect(receipt.description).toBe('Warteg Pesona 21, TJ PRIO');
+    expect(receipt.merchant).toBe('WARTEG PESONA 21, TJ PRIO');
+    expect(receipt.description).toBe('WARTEG PESONA 21, TJ PRIO');
   });
 
   it('selects the recipient as the description for a Wondr QRIS payment', () => {
@@ -202,7 +210,7 @@ describe('parseReceiptText', () => {
       'M SHOKHIBUL ANWAR',
     ].join('\n'));
 
-    expect(receipt.description).toBe('Kantin Tehh Rina');
+    expect(receipt.description).toBe('KANTIN TEHH RINA');
   });
 
   it('does not treat a savings or cashback line as the merchant', () => {
@@ -276,8 +284,8 @@ describe('parseReceiptText', () => {
     expect(receipt.amountConfidence).toBe('high');
     expect(receipt.provider).toBe('ShopeePay');
     expect(receipt.occurredOn).toBe('2026-12-11');
-    expect(receipt.merchant).toBe('Kantin Tehh Rina');
-    expect(receipt.description).toBe('Kantin Tehh Rina');
+    expect(receipt.merchant).toBe('KANTIN TEHH RINA');
+    expect(receipt.description).toBe('KANTIN TEHH RINA');
     expect(receipt.suggestedCategoryName).toBe('Dining Out');
   });
 
@@ -352,7 +360,36 @@ describe('provider detection', () => {
     ].join('\n');
 
     expect(detectProvider(text)).toBe('SeaBank');
-    expect(parseReceiptText(text, { kind: 'expense' }).provider).toBe('SeaBank');
+    const receipt = parseReceiptText(text, { kind: 'expense' });
+    expect(receipt.provider).toBe('SeaBank');
+    expect(receipt.merchant).toBe('IDM FAZP SWASEMBADA');
+    expect(receipt.description).toBe('IDM FAZP SWASEMBADA');
+  });
+
+  it.each([
+    ['Ke QRIS TOKO MAJU', 'TOKO MAJU'],
+    ['Ke: QRIS TOKO MAJU', 'TOKO MAJU'],
+    ['Ke E QRIS TOKO MAJU', 'TOKO MAJU'],
+  ])('reads the recipient after a SeaBank Ke label: %s', (keLine, expected) => {
+    const receipt = parse(
+      ['SeaBank', 'Bukti Transaksi', 'Rp 10.000', keLine, 'KOTA JAKARTA', 'Jumlah Rp 10.000'].join('\n')
+    );
+
+    expect(receipt.description).toBe(expected);
+  });
+
+  it('ignores a Ke line on receipts that are not SeaBank', () => {
+    const receipt = parse(['WARUNG BERSAMA', 'Ke Budi Santoso', 'TOTAL 10.000'].join('\n'));
+
+    expect(receipt.description).toBe('WARUNG BERSAMA');
+  });
+
+  it('does not treat words starting with Ke as the SeaBank recipient label', () => {
+    const receipt = parse(
+      ['SeaBank', 'Kembalian Rp5.000', 'Ke QRIS TOKO MAJU', 'TOTAL 10.000'].join('\n')
+    );
+
+    expect(receipt.description).toBe('TOKO MAJU');
   });
 });
 

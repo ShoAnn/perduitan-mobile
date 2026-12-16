@@ -47,6 +47,6 @@ describe('buildReadingOrderText', () => {
 
     expect(receipt.amountCents).toBe(4995000);
     expect(receipt.occurredOn).toBe('2026-10-21');
-    expect(receipt.merchant).toBe('Indomaret');
+    expect(receipt.merchant).toBe('INDOMARET');
   });
 });
