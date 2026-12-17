@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -50,7 +50,7 @@ import Svg, { Path } from 'react-native-svg';
 /** Which bottom panel is open; the keypad and option pickers are exclusive. */
 type ActivePanel = 'amount' | 'account' | 'category' | 'description' | null;
 /** Fields that can be scrolled to the center when they become active. */
-type CenterTarget = 'date' | 'amount' | 'account' | 'category' | 'description';
+type CenterTarget = 'date' | 'amount' | 'account' | 'category' | 'provider' | 'description';
 
 export default function AddExpenseScreen() {
   const theme = useTheme();
@@ -102,6 +102,7 @@ export default function AddExpenseScreen() {
     amount: null,
     account: null,
     category: null,
+    provider: null,
     description: null,
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -282,10 +283,30 @@ export default function AddExpenseScreen() {
     setAmountError(null);
   };
 
+  // Mirror of activePanel for the removal-prevention callback below: the
+  // callback must tell a user back press apart from programmatic navigation
+  // dispatched synchronously right after dismissPanel() (save flows).
+  const activePanelRef = useRef(activePanel);
+  useEffect(() => {
+    activePanelRef.current = activePanel;
+  }, [activePanel]);
+
   const dismissPanel = () => {
+    activePanelRef.current = null;
     setActivePanel(null);
     Keyboard.dismiss();
   };
+
+  // Swallow the first back press (hardware, header, or gesture) while a custom
+  // panel is open so it only dismisses the panel; the next press navigates.
+  usePreventRemove(activePanel !== null, ({ data: { action }, repeat }) => {
+    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
+    if (!isBackAction || activePanelRef.current === null) {
+      repeat();
+      return;
+    }
+    dismissPanel();
+  });
 
   const submitAmount = () => {
     // Release the amount input first, otherwise it keeps focus while its
@@ -634,12 +655,20 @@ export default function AddExpenseScreen() {
                 />
               </View>
 
-              <View>
+              <View
+                ref={(node) => {
+                  fieldRefs.current.provider = node;
+                }}
+                collapsable={false}>
                 <TextField
                   label={t('forms.provider')}
                   value={bank}
                   onChangeText={(value) => {
                     setBank(value);
+                  }}
+                  onFocus={() => {
+                    setActivePanel(null);
+                    scrollFieldToCenterSoon('provider');
                   }}
                   glow={scanGlow}
                 />

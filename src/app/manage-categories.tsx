@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Keyboard,
@@ -87,10 +87,28 @@ export default function ManageCategoriesScreen() {
     setIsKindPickerOpen(false);
   };
 
+  // Mirror of isKindPickerOpen for the removal-prevention callback below.
+  const isKindPickerOpenRef = useRef(isKindPickerOpen);
+  useEffect(() => {
+    isKindPickerOpenRef.current = isKindPickerOpen;
+  }, [isKindPickerOpen]);
+
   const openKindPicker = () => {
     Keyboard.dismiss();
     setIsKindPickerOpen(true);
   };
+
+  // Swallow the first back press (hardware, header, or gesture) while the kind
+  // picker is open so it only dismisses the picker; the next press navigates.
+  usePreventRemove(isKindPickerOpen, ({ data: { action }, repeat }) => {
+    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
+    if (!isBackAction || !isKindPickerOpenRef.current) {
+      repeat();
+      return;
+    }
+    isKindPickerOpenRef.current = false;
+    setIsKindPickerOpen(false);
+  });
 
   const handleKindChange = (value: CategoryKind | null) => {
     if (value !== null) {

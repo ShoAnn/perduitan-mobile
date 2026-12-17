@@ -1,6 +1,6 @@
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -196,10 +196,30 @@ export default function EditTransactionScreen() {
     setAmountError(null);
   };
 
+  // Mirror of activePanel for the removal-prevention callback below: the
+  // callback must tell a user back press apart from programmatic navigation
+  // dispatched synchronously right after dismissPanel() (save flows).
+  const activePanelRef = useRef(activePanel);
+  useEffect(() => {
+    activePanelRef.current = activePanel;
+  }, [activePanel]);
+
   const dismissPanel = () => {
+    activePanelRef.current = null;
     setActivePanel(null);
     Keyboard.dismiss();
   };
+
+  // Swallow the first back press (hardware, header, or gesture) while a custom
+  // panel is open so it only dismisses the panel; the next press navigates.
+  usePreventRemove(activePanel !== null, ({ data: { action }, repeat }) => {
+    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
+    if (!isBackAction || activePanelRef.current === null) {
+      repeat();
+      return;
+    }
+    dismissPanel();
+  });
 
   const submitAmount = () => {
     setActivePanel('account');
