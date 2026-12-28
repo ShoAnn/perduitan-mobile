@@ -819,6 +819,69 @@ function extractRecipient(lines: string[], provider: ReceiptProvider): string | 
   return null;
 }
 
+/** Cleans a transfer-recipient candidate; rejects empty or digit-led values. */
+function cleanTransferName(rawValue: string): string | null {
+  const trimmed = rawValue.trim();
+  if (!trimmed || /^\d/.test(trimmed) || /^(?:rp|idr)\b/i.test(trimmed)) {
+    return null;
+  }
+  // OCR reads the merchant icon beside the label as a lone letter
+  // (`Ke E QRIS IDM ...`); drop it before the QRIS merchant name.
+  const value = trimmed.replace(/^[A-Za-z]\s+(?=QRIS\b)/i, '');
+  return cleanMerchantName(value, { preserveCase: true });
+}
+
+/** Value after a provider-specific transfer keyword on the same line, else the next line. */
+function valueAfterKeyword(lines: string[], pattern: RegExp): string | null {
+  for (let at = 0; at < lines.length; at += 1) {
+    const trimmed = lines[at].trim();
+    const match = trimmed.match(pattern);
+    if (!match || match.index === undefined) {
+      continue;
+    }
+    const inline = trimmed
+      .slice(match.index + match[0].length)
+      .replace(/^[\s:.-]+/, '')
+      .trim();
+    const cleaned = cleanTransferName(inline || (lines[at + 1]?.trim() ?? ''));
+    if (cleaned) {
+      return cleaned;
+    }
+  }
+  return null;
+}
+
+/**
+ * Recipient name for the `Transfer to {name}` description used when a receipt
+ * names no acquirer. The keyword is provider-specific: SeaBank rows label the
+ * recipient with a bare `Ke`, ShopeePay prints the name on the line before its
+ * `Transfer To` label, Wondr uses `Penerima`, and GoPay writes
+ * `Ditransfer ke {name}` inline.
+ */
+function extractTransferName(lines: string[], provider: ReceiptProvider): string | null {
+  switch (provider) {
+    case 'SeaBank':
+      return valueAfterKeyword(lines, /^ke\b/i);
+    case 'Wondr':
+      return valueAfterKeyword(lines, /^penerima\b/i);
+    case 'GoPay':
+      return valueAfterKeyword(lines, /\bditransfer\s+ke\b/i);
+    case 'ShopeePay': {
+      for (let at = 1; at < lines.length; at += 1) {
+        if (/^transfer\s*to\b/i.test(lines[at].trim())) {
+          const cleaned = cleanTransferName(lines[at - 1]);
+          if (cleaned) {
+            return cleaned;
+          }
+        }
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+
 function detectKind(text: string): ReceiptKind {
   const incomeScore = INCOME_SIGNALS.reduce(
     (score, pattern) => score + (pattern.test(text) ? 1 : 0),
@@ -875,8 +938,12 @@ export function parseReceiptText(
   // A labelled recipient/merchant is authoritative; the generic scan can latch
   // onto a garbled logo fragment (`SSho`) above the wallet brand.
   const merchant = recipient ?? detectedMerchant;
-  // Description shows the merchant only — no wallet-brand prefix.
-  const description = merchant;
+  // Description shows the merchant only — no wallet-brand prefix — unless the
+  // receipt names no acquirer, in which case it reads `Transfer to {name}`
+  // with the provider-specific recipient taken from the transfer keyword.
+  const hasAcquirerText = /\b(?:acquirer|akuirer)\b/i.test(text);
+  const transferName = hasAcquirerText ? null : extractTransferName(lines, detectedProvider);
+  const description = transferName ? `Transfer to ${transferName}` : merchant;
 
   if (process.env.EXPO_PUBLIC_DEBUG_RECEIPT_SCAN === '1') {
     console.log('[receipt-parser] description', { merchant, description });

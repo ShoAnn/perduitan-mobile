@@ -10,7 +10,7 @@ All data lives in a local SQLite database named `perduitan.db` (see `DATABASE_NA
 - applies forward/resumable schema changes guarded by schema inspection
 - records `PRAGMA user_version = 3` (`DATABASE_VERSION`)
 
-Preferences that are not relational (language, theme, shared-receipt mode, history toggle) live in `expo-sqlite/kv-store`, keyed as `app.language`, `app.themeMode`, `app.sharedReceiptKind`, and `history.showArchivedAccounts`.
+Preferences that are not relational (language, theme, history toggle) live in `expo-sqlite/kv-store`, keyed as `app.language`, `app.themeMode`, and `history.showArchivedAccounts`.
 
 ## Schema
 

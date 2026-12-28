@@ -27,7 +27,7 @@ export type ReceiptScanResult =
  */
 export async function scanReceiptFromUri(
   uri: string,
-  kind: ReceiptKind
+  kind?: ReceiptKind
 ): Promise<Exclude<ReceiptScanResult, { status: 'canceled' }>> {
   const unavailable = getReceiptOcrAvailability();
   if (unavailable) {
@@ -40,7 +40,7 @@ export async function scanReceiptFromUri(
       return { status: 'unavailable', reason: ocr.reason };
     }
 
-    const receipt = parseReceiptText(ocr.text, { kind });
+    const receipt = parseReceiptText(ocr.text, kind ? { kind } : {});
     if (DEBUG_RECEIPT_SCAN) {
       console.log('[receipt-scan] raw OCR text:\n' + ocr.text);
       console.log('[receipt-scan] parsed receipt', receipt);

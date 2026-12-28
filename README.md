@@ -2,6 +2,8 @@
 
 An [Expo](https://expo.dev) app built with [Expo Router](https://docs.expo.dev/router/introduction) and React Native.
 
+See the [documentation](docs/README.md) for architecture, database, receipt scanning, and development guides.
+
 ## Get started
 
 1. Install dependencies

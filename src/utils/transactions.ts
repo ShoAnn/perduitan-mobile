@@ -1,4 +1,4 @@
-import type { TransactionCreate } from '@/types/api';
+import type { CategoryKind, TransactionCreate } from '@/types/api';
 import { formatDisplayDate } from '@/utils/format';
 
 function pad(value: number) {
@@ -87,7 +87,7 @@ export function formatCentsForEditing(amountCents: number): string {
   return formatAmountWithSeparators(raw);
 }
 
-type ExpenseInput = {
+type TransactionInput = {
   accountId: number;
   categoryId: number | null;
   amountCents: number;
@@ -96,26 +96,34 @@ type ExpenseInput = {
   bank: string | null;
 };
 
+type BuildTransactionInput = TransactionInput & { kind: CategoryKind };
+
 /**
- * Builds the `POST /transactions` body for an expense. The entered amount is
- * positive, but expenses are stored as negative cents.
+ * Builds the `POST /transactions` body. The entered amount is positive;
+ * income is stored as positive cents and expenses as negative cents.
  */
-export function buildExpensePayload({
+export function buildTransactionPayload({
+  kind,
   accountId,
   categoryId,
   amountCents,
   description,
   occurredOn,
   bank,
-}: ExpenseInput): TransactionCreate {
+}: BuildTransactionInput): TransactionCreate {
   const trimmedDescription = description.trim();
 
   return {
     account_id: accountId,
     category_id: categoryId,
-    amount_cents: -Math.abs(amountCents),
+    amount_cents: kind === 'income' ? Math.abs(amountCents) : -Math.abs(amountCents),
     ...(trimmedDescription ? { description: trimmedDescription } : {}),
     bank: bank?.trim() ? bank.trim() : null,
     occurred_on: toDateString(occurredOn),
   };
+}
+
+/** Builds the `POST /transactions` body for an expense. */
+export function buildExpensePayload(input: TransactionInput): TransactionCreate {
+  return buildTransactionPayload({ kind: 'expense', ...input });
 }

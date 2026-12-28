@@ -210,7 +210,7 @@ describe('parseReceiptText', () => {
       'M SHOKHIBUL ANWAR',
     ].join('\n'));
 
-    expect(receipt.description).toBe('KANTIN TEHH RINA');
+    expect(receipt.description).toBe('Transfer to KANTIN TEHH RINA');
   });
 
   it('does not treat a savings or cashback line as the merchant', () => {
@@ -367,9 +367,9 @@ describe('provider detection', () => {
   });
 
   it.each([
-    ['Ke QRIS TOKO MAJU', 'TOKO MAJU'],
-    ['Ke: QRIS TOKO MAJU', 'TOKO MAJU'],
-    ['Ke E QRIS TOKO MAJU', 'TOKO MAJU'],
+    ['Ke QRIS TOKO MAJU', 'Transfer to TOKO MAJU'],
+    ['Ke: QRIS TOKO MAJU', 'Transfer to TOKO MAJU'],
+    ['Ke E QRIS TOKO MAJU', 'Transfer to TOKO MAJU'],
   ])('reads the recipient after a SeaBank Ke label: %s', (keLine, expected) => {
     const receipt = parse(
       ['SeaBank', 'Bukti Transaksi', 'Rp 10.000', keLine, 'KOTA JAKARTA', 'Jumlah Rp 10.000'].join('\n')
@@ -388,6 +388,71 @@ describe('provider detection', () => {
     const receipt = parse(
       ['SeaBank', 'Kembalian Rp5.000', 'Ke QRIS TOKO MAJU', 'TOTAL 10.000'].join('\n')
     );
+
+    expect(receipt.description).toBe('Transfer to TOKO MAJU');
+  });
+
+  it('reads the SeaBank recipient on the line after a bare Ke label', () => {
+    const receipt = parse(
+      ['SeaBank', 'Rp 10.000', 'Ke', 'Budi Santoso', 'TOTAL 10.000'].join('\n')
+    );
+
+    expect(receipt.description).toBe('Transfer to Budi Santoso');
+  });
+
+  it('reads the recipient after a Wondr Penerima label on the same line', () => {
+    const receipt = parse(['Wondr', 'Rp 6.000', 'Penerima Budi', 'TOTAL 6.000'].join('\n'));
+
+    expect(receipt.description).toBe('Transfer to Budi');
+  });
+
+  it('reads the recipient after a GoPay Ditransfer ke phrase', () => {
+    const sameLine = parse(
+      ['GOPAY', 'Rp 10.000', 'Ditransfer ke Budi Santoso', 'TOTAL 10.000'].join('\n')
+    );
+    expect(sameLine.description).toBe('Transfer to Budi Santoso');
+
+    const nextLine = parse(
+      ['GOPAY', 'Rp 10.000', 'Ditransfer ke', 'Siti Aminah', 'TOTAL 10.000'].join('\n')
+    );
+    expect(nextLine.description).toBe('Transfer to Siti Aminah');
+  });
+
+  it('reads the ShopeePay recipient on the line before Transfer To', () => {
+    const receipt = parse(
+      ['SHOPEEPAY', 'Rp 25.000', 'Bpk Budi', 'Transfer To', 'TRANSFER AMOUNT RP 25.000'].join('\n')
+    );
+
+    expect(receipt.description).toBe('Transfer to Bpk Budi');
+  });
+
+  it('keeps the merchant description when an acquirer is named', () => {
+    const goPay = parse(
+      [
+        'GOPAY',
+        'Merchant Name TOKO MAJU',
+        'Ditransfer ke Budi',
+        'Acquirer Bank BNI',
+        'TOTAL 10.000',
+      ].join('\n')
+    );
+    expect(goPay.description).toBe('TOKO MAJU');
+
+    const shopeePay = parse(
+      [
+        'SHOPEEPAY',
+        'Rp 25.000',
+        'Budi',
+        'Transfer To: Siti',
+        'Acquirer Bank BNI',
+        'TOTAL 25.000',
+      ].join('\n')
+    );
+    expect(shopeePay.description).toBe('Siti');
+  });
+
+  it('falls back to the merchant when no transfer keyword is present', () => {
+    const receipt = parse(['GOPAY', 'TOKO MAJU', 'TOTAL 10.000'].join('\n'));
 
     expect(receipt.description).toBe('TOKO MAJU');
   });

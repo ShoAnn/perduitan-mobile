@@ -23,7 +23,7 @@ State is local-only. The app does not call the HTTP API described in `openapi.ya
 | `src/components/form/` | Form controls: text field, select field, category select, option picker, numeric keypad, panel header |
 | `src/constants/theme.ts` | Light/dark color tokens, font stacks, spacing scale, `MaxContentWidth` |
 | `src/db/` | SQLite schema, migrations, queries |
-| `src/hooks/` | Theme mode, shared-receipt preference, color scheme hooks |
+| `src/hooks/` | Theme mode, color scheme hooks |
 | `src/i18n/` | i18next setup and `en`/`id` locale JSON |
 | `src/stores/` | Module-level caches exposed to React via `useSyncExternalStore` |
 | `src/types/api.ts` | Account, category, and transaction request/response types |
@@ -39,7 +39,7 @@ State is local-only. The app does not call the HTTP API described in `openapi.ya
 | --- | --- | --- |
 | `/` | `index.tsx` | Home: last-used account balance, add income/expense buttons, history link, accounts modal (switch, edit, two-tap archive) |
 | `/add-income` | `add-income.tsx` | Income form; accepts prefill params (`accountId`, `amount`, `occurredOn`, `description`, `categoryName`, `bank`, `scanned`, `scanNotice`) |
-| `/add-expense` | `add-expense.tsx` | Expense form; accepts the same prefill params except `accountId` |
+| `/add-expense` | `add-expense.tsx` | Expense form; accepts the same prefill params as `/add-income` |
 | `/new-category` | `new-category.tsx` | Modal form for creating an expense or income category |
 | `/manage-categories` | `manage-categories.tsx` | Inline editor/list for renaming, re-kinding, and archiving categories |
 | `/add-account` | `add-account.tsx` | Create an account (name, type, currency); on success replaces route with `/add-income?accountId=...` |
@@ -48,8 +48,8 @@ State is local-only. The app does not call the HTTP API described in `openapi.ya
 | `/transaction/[id]` | `transaction/[id].tsx` | Transaction details and edit button |
 | `/edit-transaction` | `edit-transaction.tsx` | Edit fields of a transaction by `id`; delete with two-tap confirm |
 | `/analytics` | `analytics.tsx` | Expense/income category donut chart with selectable legend |
-| `/settings` | `settings.tsx` | Language, appearance, and shared-receipt import mode |
-| `/shared-receipt` | `shared-receipt.tsx` | Landing screen for images shared into the app; asks expense vs income (or auto-imports) |
+| `/settings` | `settings.tsx` | Language and appearance |
+| `/shared-receipt` | `shared-receipt.tsx` | Landing screen for images shared into the app; parses on-screen with a loading indicator, previews fields, asks expense vs income |
 
 The root stack is rendered inside `SQLiteProvider`, which suspends on `migrateDbIfNeeded` with a spinner fallback. `ShareIntentRedirect` lives inside the provider so Android share intents only redirect once the database and navigator are ready.
 

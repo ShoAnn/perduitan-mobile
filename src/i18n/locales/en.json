@@ -231,15 +231,12 @@
     "theme": "Appearance",
     "system": "System",
     "light": "Light",
-    "dark": "Dark",
-    "sharedReceipt": "Shared receipts",
-    "sharedReceiptAsk": "Ask every time",
-    "sharedReceiptExpense": "Always add as expense",
-    "sharedReceiptIncome": "Always add as income"
+    "dark": "Dark"
   },
   "share": {
     "title": "Import receipt",
-    "prompt": "Add this receipt as…",
+    "prompt": "Add as:",
+    "edit": "Edit receipt details",
     "addExpense": "Add expense",
     "addIncome": "Add income",
     "noImage": "No image was shared. Try sharing a receipt photo.",

@@ -12,7 +12,6 @@ Receipt scanning turns a photo of an Indonesian wallet or QRIS receipt into pref
 | `src/utils/receipt-scan.ts` | Orchestrates gallery picking, permission handling, OCR, and parsing |
 | `src/utils/share-intent-log.ts` | Debug logging gated by `EXPO_PUBLIC_DEBUG_RECEIPT_SCAN=1` |
 | `src/app/shared-receipt.tsx` | Landing screen for shared images |
-| `src/hooks/use-shared-receipt-kind.ts` | Persisted shared-receipt import mode |
 
 ## Entry points
 
@@ -35,13 +34,7 @@ Images can be shared into the app from another app:
 - **Android**: the `ShareIntentProvider` polls the native module (`useShareIntentContext`) and `ShareIntentRedirect` in `src/app/_layout.tsx` routes to `/shared-receipt` once the navigator has state.
 - **iOS deeplinks**: `src/app/+native-intent.ts` routes paths containing `dataUrl=<share extension key>` to `/shared-receipt`. The `expo-share-intent` plugin in `app.json` currently has `disableIOS: true` and an Android intent filter for `image/*`.
 
-`shared-receipt.tsx` previews the shared image and asks "Add this receipt as expense or income". The user's choice in Settings (`app.sharedReceiptKind`) can skip the prompt:
-
-- `ask` — always show the expense/income choice
-- `expense` — immediately scan as expense and open `/add-expense`
-- `income` — immediately scan as income and open `/add-income`
-
-After a successful scan, it builds route params (`scanned=1`, `amount`, `occurredOn`, `description`, `bank`, `categoryName`, optional `scanNotice`) and replaces the route with the corresponding form. `resetShareIntent()` is called before navigation to avoid re-scanning.
+`shared-receipt.tsx` always shows: it previews the shared image, parses it on that screen behind a loading indicator (`scan.readingReceipt`), then previews the extracted fields (amount, date, description, provider) with an account selector (defaulting to the last used account) and asks "Add as:" income or expense. Parsing runs once per image path — the parser detects the kind when none is supplied. On tap, the cached OCR text (`receipt.rawText`) is re-parsed synchronously with the chosen kind (so the category suggestion matches) without re-scanning, and the transaction is inserted directly via `buildTransactionPayload` + `insertTransaction` (account from the selector, category resolved by suggested name within the kind, date from the scan or today) — no form screen. Amount/account validation mirrors the forms and surfaces inline (`errors.amountRequired` / `errors.accountRequired` / `errors.saveIncome|saveExpense`). On success `resetShareIntent()` is called and the route is replaced with home. There is no auto-add setting; the user always confirms the kind on this screen. The "Edit receipt details" button is not wired yet.
 
 ## OCR and layout ingestion
 
@@ -96,6 +89,7 @@ Scans numeric dates (`YYYY-MM-DD`, `DD/MM/YYYY`, etc.) and month-name dates in b
 
 - `detectProvider(text)` finds the earliest surviving mention of `SHOPEEPAY`, `GOPAY`, `WONDR`, or `SEABANK`, excluding lines labeled as acquirer/funding source (`acquirer`, `sumber dana`, `funding source`). The receipt header's issuer wins.
 - Recipient extraction checks provider-relevant labels (`Penerima`, `Merchant Name`, `Transfer To`, and `Ke` only for SeaBank), same-line value or next-line value, strips a stray OCR letter before `QRIS`, and preserves original case. A labelled recipient is authoritative over the generic merchant scan.
+- When the receipt names no acquirer (`acquirer`/`akuirer` absent from the text), the description becomes `Transfer to {name}` with a provider-specific recipient: SeaBank takes the text after its `Ke` label, ShopeePay the line before its `Transfer To` label, Wondr the text after `Penerima`, and GoPay the text after `Ditransfer ke`. Naming an acquirer, an unknown provider, or a missing keyword keeps the plain merchant/recipient as the description; the `merchant` field itself is unchanged.
 - The generic merchant scan picks the first business-like line in the first 10 lines, skipping wallet brand logos, money/date/number-heavy lines, and boilerplate lines (struk, kasir, thank you, address, payment terms, etc.). Names are passed through `cleanMerchantName` (strips QRIS/address tokens; title-cases unless preserving case).
 - Expense category suggestion rules map merchant keywords to seeded names (`Housing`, `Utilities`, `Groceries`, `Dining Out`, `Transportation`, `Healthcare`, `Entertainment`, `Shopping`, `Savings`). Income rules map to `salary`, `commission/gig`, `passive income`, `investment return`. The highest keyword-count match wins.
 

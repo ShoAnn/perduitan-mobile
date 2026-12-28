@@ -229,15 +229,12 @@
     "theme": "Tampilan",
     "system": "Sistem",
     "light": "Terang",
-    "dark": "Gelap",
-    "sharedReceipt": "Struk yang dibagikan",
-    "sharedReceiptAsk": "Tanya setiap kali",
-    "sharedReceiptExpense": "Selalu tambah sebagai pengeluaran",
-    "sharedReceiptIncome": "Selalu tambah sebagai pemasukan"
+    "dark": "Gelap"
   },
   "share": {
     "title": "Impor struk",
-    "prompt": "Tambahkan struk ini sebagai…",
+    "prompt": "Tambahkan sebagai:",
+    "edit": "Edit detail struk",
     "addExpense": "Tambah pengeluaran",
     "addIncome": "Tambah pemasukan",
     "noImage": "Tidak ada gambar yang dibagikan. Coba bagikan foto struk.",
