@@ -1,6 +1,6 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Keyboard,
@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { addAccount } from '@/db/accounts';
+import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { refreshAccounts } from '@/stores/accounts';
 import type { AccountType } from '@/types/api';
@@ -96,29 +97,10 @@ export default function AddAccountScreen() {
     setActivePanel(null);
   };
 
-  // Mirror of activePanel for the removal-prevention callback below: the
-  // callback must tell a user back press apart from programmatic navigation
-  // dispatched synchronously right after dismissPanel() (save flows).
-  const activePanelRef = useRef(activePanel);
-  useEffect(() => {
-    activePanelRef.current = activePanel;
-  }, [activePanel]);
-
-  const dismissPanel = () => {
-    activePanelRef.current = null;
+  // Back rule: first back press dismisses the open panel (see hook).
+  const dismissPanel = useDismissOnBack(activePanel !== null, () => {
     setActivePanel(null);
     Keyboard.dismiss();
-  };
-
-  // Swallow the first back press (hardware, header, or gesture) while a custom
-  // panel is open so it only dismisses the panel; the next press navigates.
-  usePreventRemove(activePanel !== null, ({ data: { action }, repeat }) => {
-    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
-    if (!isBackAction || activePanelRef.current === null) {
-      repeat();
-      return;
-    }
-    dismissPanel();
   });
 
   const handleSave = async () => {

@@ -1,6 +1,6 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Keyboard,
@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { isUniqueConstraintError } from '@/db/errors';
+import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { addCategory, hasCategoryName, useCategories } from '@/stores/categories';
 import type { CategoryKind } from '@/types/api';
@@ -62,29 +63,10 @@ export default function NewCategoryScreen() {
     setIsKindPickerOpen(true);
   };
 
-  // Mirror of isKindPickerOpen for the removal-prevention callback below: the
-  // callback must tell a user back press apart from programmatic navigation
-  // dispatched right after the picker closes (submit flow).
-  const isKindPickerOpenRef = useRef(isKindPickerOpen);
-  useEffect(() => {
-    isKindPickerOpenRef.current = isKindPickerOpen;
-  }, [isKindPickerOpen]);
-
-  const closeKindPicker = () => {
-    isKindPickerOpenRef.current = false;
-    setIsKindPickerOpen(false);
-  };
-
-  // Swallow the first back press (hardware, header, or gesture) while the kind
-  // picker is open so it only dismisses the picker; the next press navigates.
-  usePreventRemove(isKindPickerOpen, ({ data: { action }, repeat }) => {
-    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
-    if (!isBackAction || !isKindPickerOpenRef.current) {
-      repeat();
-      return;
-    }
-    closeKindPicker();
-  });
+  // Back rule: first back press dismisses the kind picker (see hook).
+  const closeKindPicker = useDismissOnBack(isKindPickerOpen, () =>
+    setIsKindPickerOpen(false)
+  );
 
   const handleKindChange = (value: CategoryKind | null) => {
     if (value !== null) {

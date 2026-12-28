@@ -74,6 +74,7 @@ export default function RootLayout() {
                 options={{ title: t('navigation.editTransaction') }}
               />
               <Stack.Screen name="shared-receipt" options={{ title: t('share.title') }} />
+              <Stack.Screen name="edit-receipt" options={{ title: t('share.edit') }} />
             </Stack>
           </SQLiteProvider>
         </Suspense>
@@ -104,7 +105,9 @@ function ShareIntentRedirect() {
       logShareIntent('share intent waiting for navigator');
       return;
     }
-    if (pathname === '/shared-receipt') {
+    // The receipt edit form is pushed over shared-receipt while the intent
+    // is still pending; redirecting would bounce it straight back.
+    if (pathname === '/shared-receipt' || pathname === '/edit-receipt') {
       return;
     }
     logShareIntent('routing to /shared-receipt from', pathname);

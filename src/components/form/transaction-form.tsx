@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -28,6 +28,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { insertTransaction } from '@/db/transactions';
+import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccounts } from '@/stores/accounts';
 import { useCategories } from '@/stores/categories';
@@ -84,9 +85,22 @@ const KIND_CONFIG: Record<
   },
 };
 
-/** Add/edit transaction form shared by the income and expense routes. */
-export function TransactionForm({ kind }: { kind: CategoryKind }) {
-  const config = KIND_CONFIG[kind];
+/**
+ * Add/edit transaction form shared by the income and expense routes. In
+ * `receiptEdit` mode (shared-receipt) the form is kind-neutral: no category
+ * selector or scan button, and saving returns the edited fields to
+ * `/shared-receipt` via route params instead of inserting a transaction.
+ */
+export function TransactionForm({
+  kind,
+  receiptEdit = false,
+}: {
+  kind?: CategoryKind;
+  receiptEdit?: boolean;
+}) {
+  // Kind-specific config is only read on the standard paths below; the
+  // receipt-edit paths branch on `receiptEdit` first.
+  const config = KIND_CONFIG[kind ?? 'expense'];
   const theme = useTheme();
   const router = useRouter();
   const { t } = useTranslation();
@@ -167,7 +181,7 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
   const selectedCategory = categories.find((category) => category.id === categoryId);
 
   useEffect(() => {
-    if (kindCategories.length === 0 || categoryId !== null) {
+    if (receiptEdit || kindCategories.length === 0 || categoryId !== null) {
       return;
     }
 
@@ -189,7 +203,7 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
     if (preferredCategory) {
       setCategoryId(preferredCategory.id);
     }
-  }, [kindCategories, categoryId, params.categoryName, config.preferredCategoryName]);
+  }, [kindCategories, categoryId, params.categoryName, config.preferredCategoryName, receiptEdit]);
 
   // Drop a selection whose category was archived from the manage screen, so a
   // stale id can never be submitted.
@@ -326,29 +340,10 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
     setAmountError(null);
   };
 
-  // Mirror of activePanel for the removal-prevention callback below: the
-  // callback must tell a user back press apart from programmatic navigation
-  // dispatched synchronously right after dismissPanel() (save flows).
-  const activePanelRef = useRef(activePanel);
-  useEffect(() => {
-    activePanelRef.current = activePanel;
-  }, [activePanel]);
-
-  const dismissPanel = () => {
-    activePanelRef.current = null;
+  // Back rule: first back press dismisses the open panel (see hook).
+  const dismissPanel = useDismissOnBack(activePanel !== null, () => {
     setActivePanel(null);
     Keyboard.dismiss();
-  };
-
-  // Swallow the first back press (hardware, header, or gesture) while a custom
-  // panel is open so it only dismisses the panel; the next press navigates.
-  usePreventRemove(activePanel !== null, ({ data: { action }, repeat }) => {
-    const isBackAction = action.type === 'POP' || action.type === 'POP_TO_TOP';
-    if (!isBackAction || activePanelRef.current === null) {
-      repeat();
-      return;
-    }
-    dismissPanel();
   });
 
   const submitAmount = () => {
@@ -400,7 +395,7 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
   };
 
   const handleScanReceipt = async () => {
-    if (isScanning) {
+    if (isScanning || !kind) {
       return;
     }
 
@@ -498,8 +493,35 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
       setAmountError(t('errors.amountRequired'));
       return;
     }
+
+    // Receipt edit: hand the fields back to the shared-receipt screen (still
+    // in the stack below) instead of inserting. The account is optional
+    // here — the shared screen's selector and quick-add validation own it.
+    // The nonce lets the shared screen apply each return exactly once,
+    // including repeat edits.
+    if (receiptEdit) {
+      dismissPanel();
+      router.dismissTo({
+        pathname: '/shared-receipt',
+        params: {
+          editedAmountCents: String(amountCents),
+          editedOccurredOn: formatEditableDate(effectiveDate),
+          editedDescription: description,
+          editedProvider: bank,
+          ...(accountId !== null ? { editedAccountId: String(accountId) } : {}),
+          receiptEditNonce: String(Date.now()),
+        },
+      });
+      return;
+    }
+
     if (accountId === null) {
       setSaveError(t('errors.accountRequired'));
+      return;
+    }
+
+    // Standard routes always pass a kind; receipt-edit returned above.
+    if (!kind) {
       return;
     }
 
@@ -545,8 +567,8 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
     <ThemedView style={styles.container}>
       <Stack.Screen
         options={{
-          title: t(config.titleKey),
-          headerRight: () => (
+          title: receiptEdit ? t('share.edit') : t(config.titleKey),
+          headerRight: receiptEdit ? undefined : () => (
             <Pressable
               onPress={handleScanReceipt}
               disabled={isScanning}
@@ -689,19 +711,21 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
                 />
               </View>
 
-              <View
-                ref={(node) => {
-                  fieldRefs.current.category = node;
-                }}
-                collapsable={false}>
-                <CategorySelectField
-                  value={selectedCategory ? categoryLabel(selectedCategory.name, t) : null}
-                  onPress={openCategoryPicker}
-                  open={activePanel === 'category'}
-                  glow={scanGlow}
-                  onManagePress={handleManageCategories}
-                />
-              </View>
+              {receiptEdit ? null : (
+                <View
+                  ref={(node) => {
+                    fieldRefs.current.category = node;
+                  }}
+                  collapsable={false}>
+                  <CategorySelectField
+                    value={selectedCategory ? categoryLabel(selectedCategory.name, t) : null}
+                    onPress={openCategoryPicker}
+                    open={activePanel === 'category'}
+                    glow={scanGlow}
+                    onManagePress={handleManageCategories}
+                  />
+                </View>
+              )}
 
               <View
                 ref={(node) => {
@@ -739,7 +763,7 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
                     scrollFieldToCenterSoon('description');
                   }}
                   glow={scanGlow}
-                  placeholder={t(config.descriptionPlaceholderKey)}
+                  placeholder={receiptEdit ? undefined : t(config.descriptionPlaceholderKey)}
                   placeholderTextColor={`${theme.textSecondary}B3`}
                   multiline
                   maxLength={280}
@@ -750,7 +774,7 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
                 onPress={handleSave}
                 disabled={isSaving}
                 accessibilityRole="button"
-                accessibilityLabel={t(config.saveButtonKey)}
+                accessibilityLabel={receiptEdit ? t('common.save') : t(config.saveButtonKey)}
                 accessibilityState={{ disabled: isSaving, busy: isSaving }}
                 style={({ pressed }) => [
                   styles.saveButton,
@@ -760,7 +784,11 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
                   },
                 ]}>
                 <ThemedText type="smallBold" style={{ color: theme.background }}>
-                  {isSaving ? t('common.saving') : t(config.saveButtonKey)}
+                  {isSaving
+                    ? t('common.saving')
+                    : receiptEdit
+                      ? t('common.save')
+                      : t(config.saveButtonKey)}
                 </ThemedText>
               </Pressable>
 
@@ -793,13 +821,15 @@ export function TransactionForm({ kind }: { kind: CategoryKind }) {
               onChange={handleAccountChange}
               title={t('pickers.selectAccount')}
               onDismiss={dismissPanel}
-              onAdd={handleAddAccount}
+              // No add-account detour in receipt-edit mode: that route
+              // replaces to /add-income and would lose the edited fields.
+              onAdd={receiptEdit ? undefined : handleAddAccount}
               addLabel={t('buttons.addAccount')}
               addAccessibilityLabel={t('buttons.addAccount')}
             />
           ) : null}
 
-          {activePanel === 'category' ? (
+          {!receiptEdit && activePanel === 'category' ? (
             <OptionPicker
               options={[
                 ...kindCategories

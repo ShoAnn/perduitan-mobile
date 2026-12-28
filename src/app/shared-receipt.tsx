@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, BackHandler, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { OptionPicker } from '@/components/form/option-picker';
@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { insertTransaction } from '@/db/transactions';
+import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccounts } from '@/stores/accounts';
 import { useCategories } from '@/stores/categories';
@@ -24,7 +25,11 @@ import {
 } from '@/utils/receipt-parser';
 import { receiptScanUnavailableKey, scanReceiptFromUri } from '@/utils/receipt-scan';
 import { logShareIntent } from '@/utils/share-intent-log';
-import { buildTransactionPayload, parseEditableDate } from '@/utils/transactions';
+import {
+  buildTransactionPayload,
+  formatCentsForEditing,
+  parseEditableDate,
+} from '@/utils/transactions';
 
 /**
  * Landing screen for receipt images shared into the app from another app. The
@@ -49,6 +54,24 @@ export default function SharedReceiptScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const parseStartedFor = useRef<string | null>(null);
+  // Fields handed back by the receipt edit form (see handleEdit). The nonce
+  // distinguishes repeat edits that return to this still-mounted screen.
+  const {
+    editedAmountCents,
+    editedOccurredOn,
+    editedDescription,
+    editedProvider,
+    editedAccountId,
+    receiptEditNonce,
+  } = useLocalSearchParams<{
+    editedAmountCents?: string;
+    editedOccurredOn?: string;
+    editedDescription?: string;
+    editedProvider?: string;
+    editedAccountId?: string;
+    receiptEditNonce?: string;
+  }>();
+  const appliedEditNonce = useRef<string | null>(null);
 
   const files = shareIntent.files ?? [];
   const image = files.find((file) => file.mimeType?.startsWith('image/')) ?? files[0];
@@ -112,6 +135,51 @@ export default function SharedReceiptScreen() {
     })();
   }, [hasImported, image, isReady, t]);
 
+  // Apply fields returned by the receipt edit form exactly once per nonce
+  // (the params stay on this route after returning, so repeat applies would
+  // resurrect stale values after later edits on this screen).
+  useEffect(() => {
+    if (typeof receiptEditNonce !== 'string' || appliedEditNonce.current === receiptEditNonce) {
+      return;
+    }
+    appliedEditNonce.current = receiptEditNonce;
+
+    const cents = Number.parseInt(editedAmountCents ?? '', 10);
+    setParsedReceipt((previous) =>
+      previous
+        ? {
+            ...previous,
+            amountCents:
+              Number.isFinite(cents) && cents > 0 ? cents : previous.amountCents,
+            occurredOn: editedOccurredOn || previous.occurredOn,
+            description:
+              editedDescription !== undefined
+                ? editedDescription.trim() || null
+                : previous.description,
+            provider:
+              editedProvider !== undefined
+                ? editedProvider.trim() || null
+                : previous.provider,
+          }
+        : previous
+    );
+
+    const editedAccount = Number.parseInt(editedAccountId ?? '', 10);
+    if (Number.isFinite(editedAccount)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedAccountId(editedAccount);
+    }
+    setSaveError(null);
+    logShareIntent('receipt edit applied', { nonce: receiptEditNonce });
+  }, [
+    editedAccountId,
+    editedAmountCents,
+    editedDescription,
+    editedOccurredOn,
+    editedProvider,
+    receiptEditNonce,
+  ]);
+
   // Default to the last used account, then the first stored account.
   const lastUsedAccount =
     lastUsedAccountId !== null && accounts.some((account) => account.id === lastUsedAccountId)
@@ -120,17 +188,9 @@ export default function SharedReceiptScreen() {
   const accountId = selectedAccountId ?? lastUsedAccount ?? accounts[0]?.id ?? null;
   const selectedAccount = accounts.find((account) => account.id === accountId);
 
-  // Hardware back dismisses the account picker instead of leaving the screen.
-  useEffect(() => {
-    if (!isAccountPickerOpen) {
-      return;
-    }
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setIsAccountPickerOpen(false);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [isAccountPickerOpen]);
+  // Back rule: first back press (hardware, header, or gesture) dismisses
+  // the account picker instead of leaving the screen (see hook).
+  useDismissOnBack(isAccountPickerOpen, () => setIsAccountPickerOpen(false));
 
   const handleAdd = useCallback(
     async (kind: ReceiptKind) => {
@@ -138,11 +198,13 @@ export default function SharedReceiptScreen() {
         return;
       }
 
-      // Re-parse the cached OCR text with the chosen kind (cheap, synchronous)
-      // so the suggested category matches the kind being added. No re-scan.
+      // The payload fields come from `parsedReceipt` state, which carries
+      // any edits returned by the edit form. Re-parsing the raw OCR here
+      // would discard them, so the re-parse (cheap, synchronous, no
+      // re-scan) only resolves the suggested category for the tapped kind.
       const receipt = parseReceiptText(parsedReceipt.rawText, { kind });
 
-      if (receipt.amountCents === null || receipt.amountCents <= 0) {
+      if (parsedReceipt.amountCents === null || parsedReceipt.amountCents <= 0) {
         setSaveError(t('errors.amountRequired'));
         return;
       }
@@ -163,10 +225,10 @@ export default function SharedReceiptScreen() {
         kind,
         accountId,
         categoryId: matchedCategory?.id ?? null,
-        amountCents: receipt.amountCents,
-        description: receipt.description ?? '',
-        occurredOn: parseEditableDate(receipt.occurredOn ?? '') ?? new Date(),
-        bank: receipt.provider,
+        amountCents: parsedReceipt.amountCents,
+        description: parsedReceipt.description ?? '',
+        occurredOn: parseEditableDate(parsedReceipt.occurredOn ?? '') ?? new Date(),
+        bank: parsedReceipt.provider,
       });
 
       logShareIntent('adding transaction', { kind, payload });
@@ -196,6 +258,35 @@ export default function SharedReceiptScreen() {
     },
     [accountId, categories, db, hasImported, isScanning, isSaving, parsedReceipt, resetShareIntent, t],
   );
+
+  // Edit pushes the kind-neutral receipt form over this screen with the
+  // current (possibly already edited) fields. Saving there dismisses back
+  // here with the updated values as params, which the effect above applies;
+  // cancelling just pops back. The share intent stays pending throughout,
+  // and ShareIntentRedirect exempts the edit route.
+  const handleEdit = () => {
+    if (!parsedReceipt || isScanning || isSaving || hasImported) {
+      return;
+    }
+
+    logShareIntent('edit pressed, opening form');
+    router.push({
+      pathname: '/edit-receipt',
+      params: {
+        ...(accountId !== null ? { accountId: String(accountId) } : {}),
+        ...(parsedReceipt.amountCents !== null
+          ? { amount: formatCentsForEditing(parsedReceipt.amountCents) }
+          : {}),
+        ...(parsedReceipt.occurredOn ? { occurredOn: parsedReceipt.occurredOn } : {}),
+        ...(parsedReceipt.description ? { description: parsedReceipt.description } : {}),
+        ...(parsedReceipt.provider ? { bank: parsedReceipt.provider } : {}),
+        ...(parsedReceipt.warnings.length > 0
+          ? { scanNotice: parsedReceipt.warnings[0] }
+          : {}),
+        scanned: '1',
+      },
+    });
+  };
 
   if (!isReady || hasImported) {
     return (
@@ -320,11 +411,15 @@ export default function SharedReceiptScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('share.edit')}
-            // TODO: wire edit routing for the parsed fields.
-            onPress={() => logShareIntent('edit pressed (not wired yet)')}
+            accessibilityState={{ disabled: isSaving }}
+            disabled={isSaving}
+            onPress={handleEdit}
             style={({ pressed }) => [
               styles.editButton,
-              { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.7 : 1 },
+              {
+                backgroundColor: theme.backgroundElement,
+                opacity: isSaving ? 0.55 : pressed ? 0.7 : 1,
+              },
             ]}>
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path

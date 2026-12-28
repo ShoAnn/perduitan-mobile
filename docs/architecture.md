@@ -50,6 +50,7 @@ State is local-only. The app does not call the HTTP API described in `openapi.ya
 | `/analytics` | `analytics.tsx` | Expense/income category donut chart with selectable legend |
 | `/settings` | `settings.tsx` | Language and appearance |
 | `/shared-receipt` | `shared-receipt.tsx` | Landing screen for images shared into the app; parses on-screen with a loading indicator, previews fields, asks expense vs income |
+| `/edit-receipt` | `edit-receipt.tsx` | Kind-neutral `TransactionForm` (`receiptEdit` mode: no category selector, no insert); saving dismisses back to `/shared-receipt` with the edited fields as params |
 
 The root stack is rendered inside `SQLiteProvider`, which suspends on `migrateDbIfNeeded` with a spinner fallback. `ShareIntentRedirect` lives inside the provider so Android share intents only redirect once the database and navigator are ready.
 
@@ -69,7 +70,7 @@ Account balances are computed on demand as `SUM(amount_cents)` per account id. T
 
 ## Forms and bottom panels
 
-Add/edit forms use a single exclusive `activePanel` state (`amount`, `account`, `category`, `description`, or `null`) so the numeric keypad and option pickers never overlap. Tapping the header camera icon starts receipt OCR. Date fields edit inline as `YYYY-MM-DD` and validate on blur/submit. After scanning, filled fields fade a highlight border in briefly (`playScanGlow`: ~150 ms fade in, 250 ms hold, 350 ms fade out).
+Add/edit forms use a single exclusive `activePanel` state (`amount`, `account`, `category`, `description`, or `null`) so the numeric keypad and option pickers never overlap. Back rule (permanent, see `AGENTS.md`): while any custom picker/selector/panel is open, the first back press (hardware, header, or gesture) only dismisses it via `useDismissOnBack` (`src/hooks/use-dismiss-on-back.ts`); the next press navigates. React Native `Modal`s satisfy the rule via `onRequestClose`. Tapping the header camera icon starts receipt OCR. Date fields edit inline as `YYYY-MM-DD` and validate on blur/submit. After scanning, filled fields fade a highlight border in briefly (`playScanGlow`: ~150 ms fade in, 250 ms hold, 350 ms fade out).
 
 Select UI uses a bottom `OptionPicker` panel matching the keypad height (260 by default), with an optional "Add account"/"Add category" row, rather than a modal list. Settings uses an inline dropdown menu that expands below the field.
 

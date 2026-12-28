@@ -7,6 +7,7 @@ import { SelectField } from '@/components/form/select-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
 import { THEME_MODES, useThemeMode, type ThemeMode } from '@/hooks/use-theme-mode';
 import { setAppLanguage, SUPPORTED_LANGUAGES, type AppLanguage } from '@/i18n';
@@ -30,6 +31,9 @@ export default function SettingsScreen() {
   const current: AppLanguage = (i18n.language ?? 'en').startsWith('id') ? 'id' : 'en';
   const [themeMode, setThemeMode] = useThemeMode();
   const [openPicker, setOpenPicker] = useState<OpenPicker>(null);
+
+  // Back rule: first back press dismisses the open dropdown (see hook).
+  useDismissOnBack(openPicker !== null, () => setOpenPicker(null));
 
   const languageOptions = SUPPORTED_LANGUAGES.map((language) => ({
     value: language,
