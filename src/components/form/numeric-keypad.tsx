@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelHeader } from '@/components/form/panel-header';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Brutal, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatAmountWithSeparators } from '@/utils/transactions';
 
@@ -126,6 +127,7 @@ export function NumericKeypad({
 }: NumericKeypadProps) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const position = clampCaret(caret, value);
   const hasComma = value.includes(',');
   const atStart = position === 0;
@@ -209,8 +211,10 @@ export function NumericKeypad({
       style={[
         styles.container,
         {
-          height,
-          backgroundColor: theme.backgroundSelected,
+          height: height + insets.bottom,
+          paddingBottom: Spacing.two + insets.bottom,
+          backgroundColor: theme.pickerBackground,
+          borderTopColor: theme.border,
         },
         style,
       ]}>
@@ -318,12 +322,7 @@ function Key({
 }: KeyProps) {
   const theme = useTheme();
 
-  const color =
-    variant === 'primary'
-      ? '#FFFFFF'
-      : variant === 'secondary'
-        ? theme.textSecondary
-        : theme.text;
+  const color = variant === 'primary' ? theme.onAccent : theme.text;
 
   return (
     <Pressable
@@ -335,8 +334,13 @@ function Key({
       style={({ pressed }) => [
         styles.key,
         {
+          borderColor: theme.border,
           backgroundColor:
-            variant === 'primary' ? theme.accent : theme.backgroundElement,
+            variant === 'primary'
+              ? theme.accent
+              : variant === 'secondary'
+                ? theme.backgroundSelected
+                : theme.backgroundElement,
         },
         disabled && styles.disabled,
         pressed && !disabled && styles.pressed,
@@ -357,6 +361,7 @@ function Key({
 const styles = StyleSheet.create({
   container: {
     padding: Spacing.two,
+    borderTopWidth: Brutal.borderWidth,
   },
   content: {
     flex: 1,
@@ -379,27 +384,28 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Spacing.two,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
   },
   keyLabel: {
     fontSize: 24,
     lineHeight: 30,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   glyphLabel: {
     fontSize: 18,
     lineHeight: 24,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   primaryLabel: {
     fontSize: 22,
     lineHeight: 28,
-    fontWeight: 700,
+    fontWeight: 800,
   },
   disabled: {
     opacity: 0.35,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });

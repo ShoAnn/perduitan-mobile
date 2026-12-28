@@ -45,11 +45,13 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   glyph: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 600,
+    fontWeight: 800,
   },
   pressed: {
     opacity: 0.7,

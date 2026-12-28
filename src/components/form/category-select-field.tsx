@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet } from 'react-native';
 
 import { SelectField } from '@/components/form/select-field';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type CategorySelectFieldProps = {
@@ -49,10 +49,14 @@ export function CategorySelectField({
           hitSlop={Spacing.one}
           style={({ pressed }) => [
             styles.manageButton,
-            { backgroundColor: theme.backgroundElement },
+            {
+              backgroundColor: theme.accentSecondary,
+              borderColor: theme.border,
+            },
+            brutalShadow(theme.shadow, 2),
             pressed && styles.pressed,
           ]}>
-          <ThemedText style={[styles.glyph, { color: theme.textSecondary }]}>✎</ThemedText>
+          <ThemedText style={[styles.glyph, { color: theme.onAccent }]}>✎</ThemedText>
         </Pressable>
       }
     />
@@ -63,15 +67,18 @@ const styles = StyleSheet.create({
   manageButton: {
     flex: 1,
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   glyph: {
     fontSize: 18,
     lineHeight: 24,
+    fontWeight: '800',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.8,
+    transform: [{ translateX: 1 }, { translateY: 1 }],
   },
 });

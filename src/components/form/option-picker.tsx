@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PanelHeader } from '@/components/form/panel-header';
 import { ThemedText } from '@/components/themed-text';
 import { DEFAULT_KEYPAD_HEIGHT } from '@/components/form/numeric-keypad';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type PickerOption<T> = {
@@ -67,6 +68,7 @@ export function OptionPicker<T extends string | number>({
 }: OptionPickerProps<T>) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const resolvedNoneLabel = noneLabel ?? t('common.none');
   const resolvedAddLabel = addLabel ?? t('common.add');
   const hasHeader = Boolean(title);
@@ -82,8 +84,10 @@ export function OptionPicker<T extends string | number>({
       style={[
         styles.container,
         {
-          height,
-          backgroundColor: theme.backgroundSelected,
+          height: height + insets.bottom,
+          paddingBottom: Spacing.two + insets.bottom,
+          backgroundColor: theme.pickerBackground,
+          borderTopColor: theme.border,
         },
         style,
       ]}>
@@ -109,14 +113,18 @@ export function OptionPicker<T extends string | number>({
                   styles.option,
                   { height: rowHeight },
                   {
-                    backgroundColor: selected ? theme.text : theme.backgroundElement,
-                    borderColor: selected ? theme.text : theme.backgroundSelected,
+                    backgroundColor: selected ? theme.accent : theme.backgroundElement,
+                    borderColor: theme.border,
                   },
+                  brutalShadow(theme.shadow, 2),
                   pressed && styles.pressed,
                 ]}>
                 <ThemedText
                   type="smallBold"
-                  style={[styles.optionLabel, { color: selected ? theme.background : theme.text }]}>
+                  style={[
+                    styles.optionLabel,
+                    { color: selected ? theme.onAccent : theme.text },
+                  ]}>
                   {option.label}
                 </ThemedText>
               </Pressable>
@@ -131,10 +139,13 @@ export function OptionPicker<T extends string | number>({
               style={({ pressed }) => [
                 styles.option,
                 { height: rowHeight },
-                { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
+                { backgroundColor: theme.accentSecondary, borderColor: theme.border },
+                brutalShadow(theme.shadow, 2),
                 pressed && styles.pressed,
               ]}>
-              <ThemedText type="smallBold" style={[styles.optionLabel, { color: theme.accent }]}>
+              <ThemedText
+                type="smallBold"
+                style={[styles.optionLabel, { color: theme.onAccent }]}>
                 + {resolvedAddLabel}
               </ThemedText>
             </Pressable>
@@ -148,6 +159,7 @@ export function OptionPicker<T extends string | number>({
 const styles = StyleSheet.create({
   container: {
     padding: Spacing.two,
+    borderTopWidth: Brutal.borderWidth,
   },
   content: {
     flex: 1,
@@ -165,14 +177,17 @@ const styles = StyleSheet.create({
   option: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Spacing.two,
-    borderWidth: 1,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
     paddingHorizontal: Spacing.three,
   },
   optionLabel: {
     textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.8,
+    transform: [{ translateX: 1 }, { translateY: 1 }],
   },
 });

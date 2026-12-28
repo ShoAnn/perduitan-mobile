@@ -25,7 +25,7 @@ import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { listAllAccounts } from '@/db/accounts';
 import {
   deleteTransaction,
@@ -375,10 +375,17 @@ export default function EditTransactionScreen() {
                   hitSlop={Spacing.two}
                   style={({ pressed }) => [
                     styles.headerButton,
+                    {
+                      backgroundColor: theme.negative,
+                      borderColor: theme.border,
+                    },
+                    brutalShadow(theme.shadow, 2),
                     (isDeleting || isSaving) && styles.disabled,
                     pressed && styles.pressed,
                   ]}>
-                  <ThemedText type="smallBold" style={{ color: theme.negative }}>
+                  <ThemedText
+                    type="smallBold"
+                    style={[styles.headerButtonText, { color: theme.onAccent }]}>
                     {isDeleting ? t('common.deleting') : t('common.confirmDelete')}
                   </ThemedText>
                 </Pressable>
@@ -388,8 +395,18 @@ export default function EditTransactionScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t('common.cancel')}
                   hitSlop={Spacing.two}
-                  style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">
+                  style={({ pressed }) => [
+                    styles.headerButton,
+                    {
+                      backgroundColor: theme.backgroundElement,
+                      borderColor: theme.border,
+                    },
+                    brutalShadow(theme.shadow, 2),
+                    pressed && styles.pressed,
+                  ]}>
+                  <ThemedText
+                    type="smallBold"
+                    style={[styles.headerButtonText, { color: theme.text }]}>
                     {t('common.cancel')}
                   </ThemedText>
                 </Pressable>
@@ -404,10 +421,17 @@ export default function EditTransactionScreen() {
                 hitSlop={Spacing.two}
                 style={({ pressed }) => [
                   styles.headerButton,
+                  {
+                    backgroundColor: theme.negative,
+                    borderColor: theme.border,
+                  },
+                  brutalShadow(theme.shadow, 2),
                   (isDeleting || isSaving) && styles.disabled,
                   pressed && styles.pressed,
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.negative }}>
+                <ThemedText
+                  type="smallBold"
+                  style={[styles.headerButtonText, { color: theme.onAccent }]}>
                   {t('common.delete')}
                 </ThemedText>
               </Pressable>
@@ -417,7 +441,9 @@ export default function EditTransactionScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+        <SafeAreaView
+          edges={activePanel ? ['left', 'right'] : ['bottom', 'left', 'right']}
+          style={styles.container}>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
@@ -426,7 +452,7 @@ export default function EditTransactionScreen() {
             <View style={styles.form}>
               <View>
                 <View style={styles.dateRow}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.fieldLabel}>
                     {t('forms.date')}
                   </ThemedText>
 
@@ -525,17 +551,19 @@ export default function EditTransactionScreen() {
                 onPress={handleSave}
                 disabled={isSaving || isDeleting}
                 accessibilityRole="button"
-                accessibilityLabel={t('buttons.saveChanges')}
+                accessibilityLabel={t('common.saveChanges')}
                 accessibilityState={{ disabled: isSaving || isDeleting, busy: isSaving }}
                 style={({ pressed }) => [
                   styles.saveButton,
                   {
-                    backgroundColor: theme.text,
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
                     opacity: isSaving || isDeleting ? 0.6 : pressed ? 0.8 : 1,
                   },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
-                  {isSaving ? t('common.saving') : t('buttons.saveChanges')}
+                <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onAccent }]}>
+                  {isSaving ? t('common.saving') : t('common.saveChanges')}
                 </ThemedText>
               </Pressable>
 
@@ -641,26 +669,46 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
+    fontWeight: '600',
     textAlign: 'right',
     paddingVertical: Spacing.two,
   },
+  fieldLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   saveButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
   },
+  saveButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
   headerButton: {
+    minHeight: 36,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
+  },
+  headerButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
   confirmActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.two,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   disabled: {
     opacity: 0.6,

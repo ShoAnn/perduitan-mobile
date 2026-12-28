@@ -18,7 +18,7 @@ import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { getAccountById, updateAccount } from '@/db/accounts';
 import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
@@ -174,7 +174,9 @@ export default function EditAccountScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+        <SafeAreaView
+          edges={activePanel ? ['left', 'right'] : ['bottom', 'left', 'right']}
+          style={styles.container}>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
@@ -222,11 +224,13 @@ export default function EditAccountScreen() {
                 style={({ pressed }) => [
                   styles.saveButton,
                   {
-                    backgroundColor: theme.text,
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
                     opacity: isSaving ? 0.6 : pressed ? 0.8 : 1,
                   },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
+                <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onAccent }]}>
                   {isSaving ? t('common.saving') : t('buttons.saveAccount')}
                 </ThemedText>
               </Pressable>
@@ -283,9 +287,14 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
+  },
+  saveButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
 });

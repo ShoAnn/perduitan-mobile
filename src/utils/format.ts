@@ -15,6 +15,12 @@ export function formatCurrency(amountCents: number, currency = 'IDR'): string {
   }).format(Math.abs(amountCents) / 100);
 }
 
+/** Currency for a signed balance, prefixing negatives instead of dropping the sign. */
+export function formatSignedCurrency(amountCents: number, currency = 'IDR'): string {
+  const formatted = formatCurrency(amountCents, currency);
+  return amountCents < 0 ? `−${formatted}` : formatted;
+}
+
 /**
  * Compact currency for tight spaces (chart centre), e.g. `IDR 1.5M` /
  * `Rp 1,5 jt`. Below one million it falls back to full `formatCurrency`.

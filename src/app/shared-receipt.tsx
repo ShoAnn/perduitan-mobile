@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { OptionPicker } from '@/components/form/option-picker';
 import { SelectField } from '@/components/form/select-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { insertTransaction } from '@/db/transactions';
 import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
@@ -288,9 +288,37 @@ export default function SharedReceiptScreen() {
     });
   };
 
+  const handleCancel = () => {
+    resetShareIntent();
+    router.replace('/');
+  };
+
+  const renderCancel = () => (
+    <Pressable
+      onPress={handleCancel}
+      disabled={isSaving}
+      accessibilityRole="button"
+      accessibilityLabel={t('common.cancel')}
+      hitSlop={Spacing.two}
+      style={({ pressed }) => [
+        styles.headerButton,
+        {
+          backgroundColor: theme.backgroundElement,
+          borderColor: theme.border,
+          opacity: isSaving ? 0.6 : pressed ? 0.8 : 1,
+        },
+        brutalShadow(theme.shadow, 2),
+      ]}>
+      <ThemedText type="smallBold" style={[styles.headerButtonText, { color: theme.text }]}>
+        {t('common.cancel')}
+      </ThemedText>
+    </Pressable>
+  );
+
   if (!isReady || hasImported) {
     return (
       <ThemedView style={styles.centered}>
+        <Stack.Screen options={{ headerRight: hasImported ? undefined : renderCancel }} />
         <ActivityIndicator />
       </ThemedView>
     );
@@ -299,6 +327,7 @@ export default function SharedReceiptScreen() {
   if (!image) {
     return (
       <ThemedView style={styles.centered}>
+        <Stack.Screen options={{ headerRight: renderCancel }} />
         <ThemedText type="small" themeColor="textSecondary" style={styles.message}>
           {t('share.noImage')}
         </ThemedText>
@@ -307,7 +336,12 @@ export default function SharedReceiptScreen() {
           onPress={() => router.replace('/')}
           style={({ pressed }) => [
             styles.option,
-            { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 },
+            {
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.border,
+              opacity: pressed ? 0.8 : 1,
+            },
+            brutalShadow(theme.shadow, 2),
           ]}>
           <ThemedText type="smallBold">{t('share.goHome')}</ThemedText>
         </Pressable>
@@ -318,10 +352,18 @@ export default function SharedReceiptScreen() {
   if (error) {
     return (
       <ThemedView style={styles.container}>
+        <Stack.Screen options={{ headerRight: renderCancel }} />
         <Image
           source={{ uri: image.path }}
           resizeMode="contain"
-          style={[styles.preview, { backgroundColor: theme.backgroundElement }]}
+          style={[
+            styles.preview,
+            {
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.border,
+            },
+            brutalShadow(theme.shadow, 2),
+          ]}
         />
         <ThemedText type="small" style={{ color: theme.negative }}>
           {error}
@@ -331,7 +373,12 @@ export default function SharedReceiptScreen() {
           onPress={() => router.replace('/')}
           style={({ pressed }) => [
             styles.option,
-            { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 },
+            {
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.border,
+              opacity: pressed ? 0.8 : 1,
+            },
+            brutalShadow(theme.shadow, 2),
           ]}>
           <ThemedText type="smallBold">{t('share.goHome')}</ThemedText>
         </Pressable>
@@ -357,14 +404,23 @@ export default function SharedReceiptScreen() {
     : [];
 
   return (
-    <ThemedView style={styles.container}>
-      <Image
-        source={{ uri: image.path }}
-        resizeMode="contain"
-        style={[styles.preview, { backgroundColor: theme.backgroundElement }]}
-      />
+    <ThemedView style={styles.root}>
+      <Stack.Screen options={{ headerRight: renderCancel }} />
+      <View style={styles.container}>
+        <Image
+          source={{ uri: image.path }}
+          resizeMode="contain"
+          style={[
+            styles.preview,
+            {
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.border,
+            },
+            brutalShadow(theme.shadow, 2),
+          ]}
+        />
 
-      {isScanning || !parsedReceipt ? (
+        {isScanning || !parsedReceipt ? (
         <View style={styles.reading}>
           <ActivityIndicator />
           <ThemedText type="small" themeColor="textSecondary">
@@ -374,15 +430,23 @@ export default function SharedReceiptScreen() {
       ) : (
         <>
           {previewRows.length > 0 ? (
-            <View style={styles.previewRows}>
+            <View
+              style={[
+                styles.previewRows,
+                {
+                  backgroundColor: theme.backgroundElement,
+                  borderColor: theme.border,
+                },
+                brutalShadow(theme.shadow, 2),
+              ]}>
               {previewRows.map(([label, value], index) => (
                 <View
                   key={label}
                   style={[
                     styles.previewRow,
                     index > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: theme.backgroundSelected,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.border,
                     },
                   ]}>
                   <ThemedText type="small" themeColor="textSecondary" style={styles.previewLabel}>
@@ -417,17 +481,19 @@ export default function SharedReceiptScreen() {
             style={({ pressed }) => [
               styles.editButton,
               {
-                backgroundColor: theme.backgroundElement,
-                opacity: isSaving ? 0.55 : pressed ? 0.7 : 1,
+                backgroundColor: theme.accentSecondary,
+                borderColor: theme.border,
+                opacity: isSaving ? 0.55 : pressed ? 0.8 : 1,
               },
+              brutalShadow(theme.shadow),
             ]}>
             <Svg width={16} height={16} viewBox="0 0 24 24">
               <Path
-                fill={theme.text}
+                fill={theme.onAccent}
                 d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a1.006 1.006 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
               />
             </Svg>
-            <ThemedText type="smallBold" style={styles.editText}>
+            <ThemedText type="smallBold" style={[styles.editText, { color: theme.onAccent }]}>
               {t('share.edit')}
             </ThemedText>
           </Pressable>
@@ -455,13 +521,17 @@ export default function SharedReceiptScreen() {
                 onPress={() => handleAdd('income')}
                 style={({ pressed }) => [
                   styles.kindButton,
-                  styles.incomeButton,
-                  { opacity: isSaving ? 0.55 : pressed ? 0.8 : 1 },
+                  {
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
+                    opacity: isSaving ? 0.55 : pressed ? 0.8 : 1,
+                  },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText style={styles.kindButtonText}>{t('transaction.income')}</ThemedText>
+                <ThemedText style={[styles.kindButtonText, { color: theme.onAccent }]}>
+                  {t('transaction.income')}
+                </ThemedText>
               </Pressable>
-
-              <View style={[styles.kindDivider, { backgroundColor: theme.background }]} />
 
               <Pressable
                 accessibilityRole="button"
@@ -470,15 +540,22 @@ export default function SharedReceiptScreen() {
                 onPress={() => handleAdd('expense')}
                 style={({ pressed }) => [
                   styles.kindButton,
-                  styles.expenseButton,
-                  { opacity: isSaving ? 0.55 : pressed ? 0.8 : 1 },
+                  {
+                    backgroundColor: theme.negative,
+                    borderColor: theme.border,
+                    opacity: isSaving ? 0.55 : pressed ? 0.8 : 1,
+                  },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText style={styles.kindButtonText}>{t('transaction.expense')}</ThemedText>
+                <ThemedText style={[styles.kindButtonText, { color: theme.onAccent }]}>
+                  {t('transaction.expense')}
+                </ThemedText>
               </Pressable>
             </View>
           </View>
         </>
       )}
+      </View>
 
       {isAccountPickerOpen ? (
         <OptionPicker
@@ -500,6 +577,9 @@ export default function SharedReceiptScreen() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   container: {
     flex: 1,
     padding: Spacing.four,
@@ -512,6 +592,19 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
   },
+  headerButton: {
+    minHeight: 36,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  headerButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
   message: {
     textAlign: 'center',
   },
@@ -520,8 +613,15 @@ const styles = StyleSheet.create({
     width: '52%',
     height: 340,
     flexShrink: 1,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
   },
-  previewRows: {},
+  previewRows: {
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
   previewLabel: {
     fontSize: 16,
     lineHeight: 22,
@@ -544,7 +644,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
-    borderRadius: 14,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     minHeight: 52,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
@@ -552,6 +653,8 @@ const styles = StyleSheet.create({
   editText: {
     fontSize: 16,
     lineHeight: 22,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   footer: {
     marginTop: 'auto',
@@ -559,11 +662,12 @@ const styles = StyleSheet.create({
   },
   prompt: {
     textAlign: 'left',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   actions: {
     flexDirection: 'row',
-    borderRadius: 20,
-    overflow: 'hidden',
+    gap: Spacing.two,
   },
   kindButton: {
     flex: 1,
@@ -572,22 +676,16 @@ const styles = StyleSheet.create({
     minHeight: 68,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.two,
-  },
-  incomeButton: {
-    backgroundColor: '#1E7C46',
-  },
-  expenseButton: {
-    backgroundColor: '#B4232A',
-  },
-  kindDivider: {
-    width: 2,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
   },
   kindButtonText: {
-    color: '#FFFFFF',
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: '700',
+    fontWeight: '800',
     textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   reading: {
     flexDirection: 'row',
@@ -599,7 +697,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.three,
     minHeight: 52,
   },

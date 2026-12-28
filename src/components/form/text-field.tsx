@@ -2,7 +2,7 @@ import { useState, type ComponentRef, type Ref } from 'react';
 import { Animated, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextFieldProps = TextInputProps & {
@@ -42,7 +42,7 @@ export function TextField({
 
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.label}>
         {label}
       </ThemedText>
 
@@ -52,8 +52,9 @@ export function TextField({
           large && styles.inputWrapperLarge,
           {
             backgroundColor: theme.backgroundElement,
-            borderColor: highlighted ? theme.accent : 'transparent',
+            borderColor: highlighted ? theme.accentSecondary : theme.border,
           },
+          brutalShadow(theme.shadow, 2),
           multiline && styles.inputWrapperMultiline,
         ]}>
         {prefix ? (
@@ -111,6 +112,10 @@ const styles = StyleSheet.create({
   container: {
     gap: Spacing.two,
   },
+  label: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   inputWrapper: {
     minHeight: 52,
     flexDirection: 'row',
@@ -118,9 +123,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
   },
   inputWrapperMultiline: {
     alignItems: 'flex-start',
@@ -132,7 +136,7 @@ const styles = StyleSheet.create({
   prefixLarge: {
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   glowBorder: {
     position: 'absolute',
@@ -140,19 +144,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderWidth: Brutal.borderWidth,
+    borderRadius: Brutal.radius,
   },
   input: {
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
+    fontWeight: '600',
     paddingVertical: Spacing.two,
   },
   inputLarge: {
     fontSize: 28,
     lineHeight: 34,
-    fontWeight: '600',
+    fontWeight: '800',
     paddingVertical: Spacing.one,
   },
   inputMultiline: {

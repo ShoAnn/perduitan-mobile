@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
@@ -14,9 +14,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/action-button';
+import { BottomNav } from '@/components/bottom-nav';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, MaxContentWidth } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing, MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { archiveAccount } from '@/db/accounts';
 import { getAccountBalance } from '@/db/transactions';
@@ -25,9 +26,8 @@ import {
   refreshLastUsedAccountId,
   useLastUsedAccountId,
 } from '@/stores/last-used-account';
-import { formatCurrency, formatNumber } from '@/utils/format';
+import { formatNumber, formatSignedCurrency } from '@/utils/format';
 import { useCallback, useRef, useState } from 'react';
-import Svg, { Circle, Rect } from 'react-native-svg';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -140,35 +140,9 @@ export default function HomeScreen() {
   );
 
   return (
-    <ThemedView style={styles.container}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/settings')}
-              accessibilityRole="button"
-              accessibilityLabel={t('navigation.settings')}
-              hitSlop={Spacing.two}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-              <Svg width={26} height={26} viewBox="0 0 24 24">
-                {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-                  <Rect
-                    key={angle}
-                    x={10}
-                    y={1}
-                    width={4}
-                    height={7}
-                    fill={theme.text}
-                    transform={`rotate(${angle} 12 12)`}
-                  />
-                ))}
-                <Circle cx={12} cy={12} r={6} fill="none" stroke={theme.text} strokeWidth={4} />
-              </Svg>
-            </Pressable>
-          ),
-        }}
-      />
-      <SafeAreaView style={styles.safeArea}>
+    <ThemedView style={styles.root}>
+      <View style={styles.contentRow}>
+        <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <Pressable
           onPress={() => {
             if (lastAccount) {
@@ -181,9 +155,15 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel={lastAccount ? t('home.lastUsedAccount') : t('home.addAccount')}
           style={({ pressed }) => [{ opacity: pressed ? 0.8 : 1 }, styles.lastUsedSection]}>
-          <ThemedView type="backgroundElement" style={styles.lastUsedCard}>
+          <ThemedView
+            type="backgroundElement"
+            style={[
+              styles.lastUsedCard,
+              { borderColor: theme.border },
+              brutalShadow(theme.shadow),
+            ]}>
             <ThemedText type="subtitle" style={styles.balanceText}>
-              {lastAccount ? formatCurrency(balance) : t('home.addAccount')}
+              {lastAccount ? formatSignedCurrency(balance) : t('home.addAccount')}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary" style={styles.accountName}>
               {lastAccount ? lastAccount.name : t('home.noAccounts')}
@@ -207,17 +187,10 @@ export default function HomeScreen() {
             glyphColor="negative"
           />
         </ThemedView>
+        </SafeAreaView>
+      </View>
 
-        <Pressable
-          onPress={() => router.push('/history')}
-          accessibilityRole="button"
-          accessibilityLabel={t('home.history')}
-          style={({ pressed }) => [styles.historyButton, pressed && { opacity: 0.8 }]}>
-          <ThemedView type="backgroundElement" style={styles.historyInner}>
-            <ThemedText type="subtitle">{t('home.history')}</ThemedText>
-          </ThemedView>
-        </Pressable>
-      </SafeAreaView>
+      <BottomNav active="home" />
 
       <Modal
         visible={showAccountsModal}
@@ -239,7 +212,11 @@ export default function HomeScreen() {
           accessibilityLabel={t('home.closeAccounts')}>
           <ThemedView
             type="backgroundElement"
-            style={styles.modalContent}
+            style={[
+              styles.modalContent,
+              { borderColor: theme.border },
+              brutalShadow(theme.shadow),
+            ]}
             onStartShouldSetResponder={() => true}
             onResponderRelease={() => {
               // Tapping the grey area between cards resets to the first state.
@@ -265,7 +242,12 @@ export default function HomeScreen() {
                   {({ pressed }) => (
                     <ThemedView
                       type="backgroundElement"
-                      style={[styles.modalCard, pressed && styles.modalPressed]}>
+                      style={[
+                        styles.modalCard,
+                        { borderColor: theme.border },
+                        brutalShadow(theme.shadow, 2),
+                        pressed && styles.modalPressed,
+                      ]}>
                       <View style={[styles.modalCardRow, selectedAccountId === item.id && { opacity: 0 }]}>
                         <View style={styles.modalAccountInfo}>
                           <ThemedText type="default">{item.name}</ThemedText>
@@ -288,7 +270,15 @@ export default function HomeScreen() {
                             accessibilityLabel={t('home.editAccountAccessibility', {
                               name: item.name,
                             })}
-                            style={({ pressed }) => [styles.modalBigButton, pressed && styles.modalPressed]}>
+                            style={({ pressed }) => [
+                              styles.modalBigButton,
+                              {
+                                backgroundColor: theme.accentSecondary,
+                                borderColor: theme.border,
+                              },
+                              brutalShadow(theme.shadow, 2),
+                              pressed && styles.modalPressed,
+                            ]}>
                             <ThemedText style={styles.modalBigText}>✎</ThemedText>
                           </Pressable>
                           <Pressable
@@ -312,7 +302,14 @@ export default function HomeScreen() {
                             }
                             style={({ pressed }) => [
                               styles.modalBigButton,
-                              confirmDeleteId === item.id && styles.modalBigButtonDanger,
+                              {
+                                backgroundColor:
+                                  confirmDeleteId === item.id
+                                    ? theme.negative
+                                    : theme.accentSecondary,
+                                borderColor: theme.border,
+                              },
+                              brutalShadow(theme.shadow, 2),
                               pressed && styles.modalPressed,
                             ]}>
                             <ThemedText
@@ -342,9 +339,14 @@ export default function HomeScreen() {
                   style={({ pressed }) => [
                     styles.modalCard,
                     styles.addAccountCard,
+                    {
+                      backgroundColor: theme.accent,
+                      borderColor: theme.border,
+                    },
+                    brutalShadow(theme.shadow, 2),
                     pressed && styles.modalPressed,
                   ]}>
-                  <ThemedText type="default" style={styles.addAccountText}>
+                  <ThemedText type="default" style={[styles.addAccountText, { color: theme.onAccent }]}>
                     + {t('home.addAccount')}
                   </ThemedText>
                 </Pressable>
@@ -358,7 +360,10 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
+    flex: 1,
+  },
+  contentRow: {
     flex: 1,
     justifyContent: 'center',
     flexDirection: 'row',
@@ -376,7 +381,8 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   lastUsedCard: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.four,
     alignItems: 'center',
     justifyContent: 'center',
@@ -385,37 +391,17 @@ const styles = StyleSheet.create({
   },
   balanceText: {
     fontSize: 32,
-    fontWeight: 700,
+    fontWeight: 800,
     textAlign: 'center',
   },
   accountName: {
     textAlign: 'center',
-  },
-  historyButton: {
-    alignSelf: 'stretch',
-    width: '100%',
-  },
-  historyInner: {
-    borderRadius: Spacing.four,
-    padding: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
   },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignSelf: 'stretch',
     gap: Spacing.three,
-  },
-  headerButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
   },
   modalOverlay: {
     flex: 1,
@@ -427,8 +413,8 @@ const styles = StyleSheet.create({
     width: '90%',
     maxWidth: 520,
     height: '50%',
-    borderRadius: Spacing.four,
-    overflow: 'hidden',
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
   },
   modalListContent: {
     gap: Spacing.three,
@@ -436,13 +422,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
   },
   modalCard: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.four,
-    backgroundColor: '#000',
     minHeight: 100,
   },
   modalPressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   modalCardRow: {
     flexDirection: 'row',
@@ -479,32 +465,28 @@ const styles = StyleSheet.create({
   modalBigButton: {
     flex: 1,
     justifyContent: 'center',       // centers the label vertically
-    borderRadius: Spacing.three,
-    backgroundColor: '#1c1c1e',
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
-  },
-  modalBigButtonDanger: {
-    backgroundColor: '#E03131',     // theme "negative" red for the confirm state
   },
   modalBigText: {
     fontSize: 28,
-    fontWeight: 'bold',
-    color: '#fff',
+    fontWeight: '800',
+    color: '#111111',
     textAlign: 'center',
   },
   modalConfirmText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '800',
     color: '#fff',
     textAlign: 'center',
   },
   addAccountCard: {
     minHeight: 22,
-    backgroundColor: '#e5e5ea',
     justifyContent: 'center',
     alignItems: 'center',
   },
   addAccountText: {
-    color: '#1c1c1e',
+    fontWeight: '800',
   },
 });

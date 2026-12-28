@@ -38,6 +38,12 @@
     "incomeDetails": "Income details",
     "expenseDetails": "Expense details"
   },
+  "tabs": {
+    "home": "Home",
+    "history": "History",
+    "analytics": "Analytics",
+    "settings": "Settings"
+  },
   "home": {
     "addIncome": "Add income",
     "addExpense": "Add expense",
@@ -231,7 +237,8 @@
     "theme": "Appearance",
     "system": "System",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "closePicker": "Close options"
   },
   "share": {
     "title": "Import receipt",

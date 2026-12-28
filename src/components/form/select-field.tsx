@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type SelectFieldProps = {
@@ -40,7 +40,7 @@ export function SelectField({
 
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.label}>
         {label}
       </ThemedText>
 
@@ -54,8 +54,9 @@ export function SelectField({
             styles.trigger,
             {
               backgroundColor: theme.backgroundElement,
-              borderColor: open ? theme.accent : 'transparent',
+              borderColor: open ? theme.accentSecondary : theme.border,
             },
+            brutalShadow(theme.shadow, 2),
             pressed && styles.pressed,
           ]}>
           <View style={styles.valueRow}>
@@ -88,6 +89,10 @@ const styles = StyleSheet.create({
   container: {
     gap: Spacing.two,
   },
+  label: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   row: {
     flexDirection: 'row',
     gap: Spacing.two,
@@ -99,9 +104,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
-    borderRadius: Spacing.three,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
   },
   glowBorder: {
     position: 'absolute',
@@ -109,8 +113,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderWidth: Brutal.borderWidth,
+    borderRadius: Brutal.radius,
   },
   trailing: {
     width: '20%',
@@ -122,8 +126,10 @@ const styles = StyleSheet.create({
   },
   value: {
     textAlign: 'center',
+    fontWeight: '600',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.8,
+    transform: [{ translateX: 1 }, { translateY: 1 }],
   },
 });

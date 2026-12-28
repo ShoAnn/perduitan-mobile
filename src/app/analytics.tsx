@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,9 +6,10 @@ import { Animated, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { BottomNav } from '@/components/bottom-nav';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { listTransactions, type TransactionWithNames } from '@/db/transactions';
 import { useTheme } from '@/hooks/use-theme';
 import { categoryLabel } from '@/utils/category-names';
@@ -25,18 +26,18 @@ const UNCATEGORIZED_KEY = '__uncategorized__';
 
 /** Distinct slice colors, reused cyclically when there are more categories. */
 const SLICE_COLORS = [
-  '#3C87F7',
-  '#F2994A',
-  '#27AE60',
-  '#EB5757',
-  '#9B51E0',
-  '#2D9CDB',
-  '#F2C94C',
-  '#56CCF2',
-  '#BB6BD9',
-  '#6FCF97',
-  '#7B61FF',
-  '#A0A4AB',
+  '#8FB4FF',
+  '#7ADCF5',
+  '#FF6B6B',
+  '#51CF66',
+  '#FF9F43',
+  '#845EC2',
+  '#F783AC',
+  '#20C997',
+  '#FFA94D',
+  '#4DABF7',
+  '#C77DFF',
+  '#ADB5BD',
 ];
 
 type Slice = {
@@ -90,6 +91,7 @@ function LegendRow({
   accessibilityLabel,
   onPress,
 }: LegendRowProps) {
+  const theme = useTheme();
   const [progress] = useState(() => new Animated.Value(selected ? 1 : 0));
 
   useEffect(() => {
@@ -106,7 +108,12 @@ function LegendRow({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.legendRow, pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.legendRow,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+        brutalShadow(theme.shadow, 2),
+        pressed && styles.pressed,
+      ]}>
       <Animated.View
         style={[
           StyleSheet.absoluteFill,
@@ -114,14 +121,36 @@ function LegendRow({
           { opacity: progress, backgroundColor: highlightColor },
         ]}
       />
-      <View style={[styles.legendDot, { backgroundColor: slice.color }]} />
-      <ThemedText type="small" numberOfLines={1} style={[styles.legendName, dimmed && styles.dimmed]}>
+      <View
+        style={[
+          styles.legendDot,
+          { backgroundColor: slice.color, borderColor: theme.border },
+        ]}
+      />
+      <ThemedText
+        type="small"
+        numberOfLines={1}
+        style={[
+          styles.legendName,
+          { color: selected ? theme.onAccent : theme.text },
+          dimmed && styles.dimmed,
+        ]}>
         {label}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.legendPercent}>
+      <ThemedText
+        type="small"
+        style={[
+          styles.legendPercent,
+          { color: selected ? theme.onAccent : theme.textSecondary },
+        ]}>
         {percentLabel}
       </ThemedText>
-      <ThemedText type="smallBold" style={dimmed ? styles.dimmed : undefined}>
+      <ThemedText
+        type="smallBold"
+        style={[
+          { color: selected ? theme.onAccent : theme.text },
+          dimmed && styles.dimmed,
+        ]}>
         {amountLabel}
       </ThemedText>
     </Pressable>
@@ -235,16 +264,28 @@ export default function AnalyticsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.safeArea}>
-        <View style={[styles.tabBar, { borderBottomColor: theme.backgroundSelected }]}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+        <View style={[styles.tabBar, { borderBottomColor: theme.border }]}>
           <Pressable
             onPress={() => selectTab('expense')}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'expense' }}
-            style={[styles.tabButton, tab === 'expense' && styles.tabButtonActive]}>
+            style={[
+              styles.tabButton,
+              {
+                backgroundColor: tab === 'expense' ? theme.accent : 'transparent',
+                borderColor: tab === 'expense' ? theme.border : 'transparent',
+              },
+              tab === 'expense' && brutalShadow(theme.shadow, 2),
+            ]}>
             <ThemedText
               type="smallBold"
-              style={{ color: tab === 'expense' ? '#000000' : theme.text }}>
+              style={{
+                color: tab === 'expense' ? theme.onAccent : theme.text,
+                textTransform: 'uppercase',
+                letterSpacing: 0.8,
+              }}>
               {t('kinds.expense')}
             </ThemedText>
           </Pressable>
@@ -252,10 +293,21 @@ export default function AnalyticsScreen() {
             onPress={() => selectTab('income')}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'income' }}
-            style={[styles.tabButton, tab === 'income' && styles.tabButtonActive]}>
+            style={[
+              styles.tabButton,
+              {
+                backgroundColor: tab === 'income' ? theme.accent : 'transparent',
+                borderColor: tab === 'income' ? theme.border : 'transparent',
+              },
+              tab === 'income' && brutalShadow(theme.shadow, 2),
+            ]}>
             <ThemedText
               type="smallBold"
-              style={{ color: tab === 'income' ? '#000000' : theme.text }}>
+              style={{
+                color: tab === 'income' ? theme.onAccent : theme.text,
+                textTransform: 'uppercase',
+                letterSpacing: 0.8,
+              }}>
               {t('kinds.income')}
             </ThemedText>
           </Pressable>
@@ -351,7 +403,7 @@ export default function AnalyticsScreen() {
                 amountLabel={formatCurrency(item.amount)}
                 selected={isSelected}
                 dimmed={dimmed}
-                highlightColor={theme.backgroundSelected}
+                highlightColor={theme.accent}
                 accessibilityLabel={t('analytics.sliceAccessibility', {
                   category: labelFor(item.categoryName),
                   amount: formatCurrency(item.amount),
@@ -364,6 +416,8 @@ export default function AnalyticsScreen() {
           contentContainerStyle={styles.listContent}
         />
       </SafeAreaView>
+
+      <BottomNav active="analytics" />
     </ThemedView>
   );
 }
@@ -380,7 +434,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
+    borderBottomWidth: Brutal.borderWidth,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
@@ -388,12 +442,10 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: Spacing.two,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tabButtonActive: {
-    backgroundColor: '#ffffff',
   },
   listContent: {
     gap: Spacing.two,
@@ -432,17 +484,18 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     minHeight: 48,
     paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
-    overflow: 'hidden',
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
   },
   legendHighlight: {
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
     pointerEvents: 'none',
   },
   legendDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
+    borderWidth: 1,
   },
   legendName: {
     flex: 1,

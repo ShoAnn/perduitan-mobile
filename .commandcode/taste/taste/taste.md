@@ -5,3 +5,9 @@
 - Prefers smooth fading/transitional animations over abrupt ("blocky") hard state changes for UI highlight effects. Confidence: 0.6
 - Prefers such highlight/feedback animations kept brief (a few hundred ms total) rather than lingering. Confidence: 0.5
 - For select/dropdown UI, prefers a real inline dropdown menu that expands directly below the field over a bottom-sheet modal picker. Confidence: 0.6
+- For the app's main/tab screens (home, history, customize, settings), wants no native navigation header at all — apply safe-area top padding inside the screen instead; keep a header only on sub-screens pushed from within a flow. Confidence: 0.65
+- Wants switching between the main/tab screens to be instant, with no navigation transition animation. Confidence: 0.6
+- When a screen is updated to the current design system, expects every element on that screen migrated in the same pass — leftover old-theme controls are called out as misses. Confidence: 0.6
+- Shipping a feature includes the release chores: bump the version (including app config), tag and push, and write curated release notes rather than relying on auto-generated ones. Confidence: 0.6
+- Wants existing UI arrangements left as they are; unrequested reordering of buttons "to match other screens" gets reverted. Confidence: 0.5
+- Wants expense actions visually red (the theme's negative color) rather than the neutral/secondary accent. Confidence: 0.5

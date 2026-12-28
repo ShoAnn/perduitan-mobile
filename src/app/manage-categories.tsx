@@ -18,7 +18,7 @@ import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { countTransactionsByCategory } from '@/db/categories';
 import { isUniqueConstraintError } from '@/db/errors';
 import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
@@ -175,7 +175,11 @@ export default function ManageCategoriesScreen() {
     return (
       <View
         key={category.id}
-        style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+        style={[
+          styles.card,
+          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          brutalShadow(theme.shadow, 2),
+        ]}>
         <View style={styles.cardHead}>
           <ThemedText type="smallBold" style={styles.cardName}>
             {label}
@@ -215,7 +219,7 @@ export default function ManageCategoriesScreen() {
                 accessibilityLabel={t('categoryEditor.editAccessibility', { name: label })}
                 hitSlop={Spacing.two}
                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                <ThemedText style={[styles.icon, { color: theme.textSecondary }]}>✎</ThemedText>
+                <ThemedText style={[styles.icon, { color: theme.text }]}>✎</ThemedText>
               </Pressable>
               <Pressable
                 onPress={() => handleDeletePress(category)}
@@ -223,7 +227,7 @@ export default function ManageCategoriesScreen() {
                 accessibilityLabel={t('categoryEditor.deleteAccessibility', { name: label })}
                 hitSlop={Spacing.two}
                 style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-                <ThemedText style={[styles.icon, { color: theme.textSecondary }]}>🗑</ThemedText>
+                <ThemedText style={[styles.icon, { color: theme.text }]}>🗑</ThemedText>
               </Pressable>
             </View>
           )}
@@ -245,7 +249,9 @@ export default function ManageCategoriesScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+        <SafeAreaView
+          edges={isKindPickerOpen ? ['left', 'right'] : ['bottom', 'left', 'right']}
+          style={styles.container}>
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
@@ -253,8 +259,15 @@ export default function ManageCategoriesScreen() {
             keyboardDismissMode="on-drag">
             <View style={styles.content}>
               {editingId !== null ? (
-                <View style={[styles.editor, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText type="smallBold">{t('categoryEditor.title')}</ThemedText>
+                <View
+                  style={[
+                    styles.editor,
+                    { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+                    brutalShadow(theme.shadow),
+                  ]}>
+                  <ThemedText type="smallBold" style={styles.editorTitle}>
+                    {t('categoryEditor.title')}
+                  </ThemedText>
 
                   <TextField
                     label={t('forms.name')}
@@ -288,11 +301,13 @@ export default function ManageCategoriesScreen() {
                     style={({ pressed }) => [
                       styles.saveButton,
                       {
-                        backgroundColor: theme.text,
+                        backgroundColor: theme.accent,
+                        borderColor: theme.border,
                         opacity: isSaving ? 0.6 : pressed ? 0.8 : 1,
                       },
+                      brutalShadow(theme.shadow),
                     ]}>
-                    <ThemedText type="smallBold" style={{ color: theme.background }}>
+                    <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onAccent }]}>
                       {isSaving ? t('common.saving') : t('common.saveChanges')}
                     </ThemedText>
                   </Pressable>
@@ -324,7 +339,7 @@ export default function ManageCategoriesScreen() {
 
               {expenseCategories.length > 0 ? (
                 <View style={styles.section}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
                     {t('kinds.expense')}
                   </ThemedText>
                   {expenseCategories.map(renderRow)}
@@ -333,7 +348,7 @@ export default function ManageCategoriesScreen() {
 
               {incomeCategories.length > 0 ? (
                 <View style={styles.section}>
-                  <ThemedText type="smallBold" themeColor="textSecondary">
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
                     {t('kinds.income')}
                   </ThemedText>
                   {incomeCategories.map(renderRow)}
@@ -349,10 +364,14 @@ export default function ManageCategoriesScreen() {
                 accessibilityLabel={t('buttons.addCategory')}
                 style={({ pressed }) => [
                   styles.addButton,
-                  { backgroundColor: theme.backgroundElement },
+                  {
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
+                  },
+                  brutalShadow(theme.shadow),
                   pressed && styles.pressed,
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                <ThemedText type="smallBold" style={[styles.addButtonText, { color: theme.onAccent }]}>
                   + {t('buttons.addCategory')}
                 </ThemedText>
               </Pressable>
@@ -393,15 +412,25 @@ const styles = StyleSheet.create({
   },
   editor: {
     gap: Spacing.three,
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.three,
+  },
+  editorTitle: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   section: {
     gap: Spacing.two,
   },
+  sectionTitle: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   card: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     gap: Spacing.one,
@@ -441,10 +470,15 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
+  },
+  saveButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   cancelButton: {
     minHeight: 44,
@@ -453,12 +487,17 @@ const styles = StyleSheet.create({
   },
   addButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
   },
+  addButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });

@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Storage from 'expo-sqlite/kv-store';
 import type { TFunction } from 'i18next';
@@ -6,9 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BottomNav } from '@/components/bottom-nav';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { listAllAccounts } from '@/db/accounts';
 import { listTransactions } from '@/db/transactions';
 import { useTheme } from '@/hooks/use-theme';
@@ -194,22 +195,105 @@ export default function HistoryScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/analytics')}
-              accessibilityRole="button"
-              accessibilityLabel={t('navigation.analytics')}
-              hitSlop={Spacing.two}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-              <ThemedText style={styles.headerIcon}>📊</ThemedText>
-            </Pressable>
-          ),
-        }}
-      />
-      <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+        <View style={styles.filterRow}>
+          <Pressable
+            onPress={() => setShowMonthPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('history.filterByMonthAccessibility', {
+              value:
+                selectedMonth === ALL_TIME ? t('history.allTime') : formatMonthLong(selectedMonth),
+            })}
+            style={({ pressed }) => [
+              styles.filterButton,
+              {
+                backgroundColor: theme.backgroundElement,
+                borderColor: theme.border,
+              },
+              brutalShadow(theme.shadow, 2),
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="smallBold" numberOfLines={1} style={styles.filterLabel}>
+              {selectedMonth === ALL_TIME ? t('history.allTime') : formatMonthShort(selectedMonth)}
+            </ThemedText>
+            <ThemedText type="smallBold" style={styles.filterChevron}>
+              ⌄
+            </ThemedText>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setShowAccountPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('history.filterByAccountAccessibility', {
+              value: selectedAccountLabel,
+            })}
+            style={({ pressed }) => [
+              styles.filterButton,
+              {
+                backgroundColor: theme.backgroundElement,
+                borderColor: theme.border,
+              },
+              brutalShadow(theme.shadow, 2),
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText type="smallBold" numberOfLines={1} style={styles.filterLabel}>
+              {selectedAccountLabel}
+            </ThemedText>
+            <ThemedText type="smallBold" style={styles.filterChevron}>
+              ⌄
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        <View style={[styles.tabBar, { borderBottomColor: theme.border }]}>
+          <Pressable
+            onPress={() => setTab('expense')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'expense' }}
+            style={[
+              styles.tabButton,
+              {
+                backgroundColor: tab === 'expense' ? theme.accent : 'transparent',
+                borderColor: tab === 'expense' ? theme.border : 'transparent',
+              },
+              tab === 'expense' && brutalShadow(theme.shadow, 2),
+            ]}>
+            <ThemedText
+              type="smallBold"
+              style={{
+                color: tab === 'expense' ? theme.onAccent : theme.text,
+                textTransform: 'uppercase',
+                letterSpacing: 0.8,
+              }}>
+              {t('history.expense')}
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => setTab('income')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'income' }}
+            style={[
+              styles.tabButton,
+              {
+                backgroundColor: tab === 'income' ? theme.accent : 'transparent',
+                borderColor: tab === 'income' ? theme.border : 'transparent',
+              },
+              tab === 'income' && brutalShadow(theme.shadow, 2),
+            ]}>
+            <ThemedText
+              type="smallBold"
+              style={{
+                color: tab === 'income' ? theme.onAccent : theme.text,
+                textTransform: 'uppercase',
+                letterSpacing: 0.8,
+              }}>
+              {t('history.income')}
+            </ThemedText>
+          </Pressable>
+        </View>
+
         <FlatList
+          style={styles.list}
           data={rows}
           keyExtractor={(item) => item.key}
           ListEmptyComponent={() => (
@@ -242,7 +326,13 @@ export default function HistoryScreen() {
                   kind: t(transaction.amount_cents > 0 ? 'kinds.income' : 'kinds.expense'),
                 })}
                 style={({ pressed }) => (pressed ? styles.pressed : undefined)}>
-                <ThemedView type="backgroundElement" style={styles.card}>
+                <ThemedView
+                  type="backgroundElement"
+                  style={[
+                    styles.card,
+                    { borderColor: theme.border },
+                    brutalShadow(theme.shadow, 2),
+                  ]}>
                   <View style={styles.cardRow}>
                     <View>
                       <ThemedText type="smallBold">
@@ -270,73 +360,9 @@ export default function HistoryScreen() {
           }}
           contentContainerStyle={styles.listContent}
         />
-
-        <View style={styles.filterRow}>
-          <Pressable
-            onPress={() => setShowMonthPicker(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('history.filterByMonthAccessibility', {
-              value:
-                selectedMonth === ALL_TIME ? t('history.allTime') : formatMonthLong(selectedMonth),
-            })}
-            style={({ pressed }) => [
-              styles.filterButton,
-              { backgroundColor: theme.backgroundElement },
-              pressed && styles.pressed,
-            ]}>
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.filterLabel}>
-              {selectedMonth === ALL_TIME ? t('history.allTime') : formatMonthShort(selectedMonth)}
-            </ThemedText>
-            <ThemedText type="smallBold" style={styles.filterChevron}>
-              ⌄
-            </ThemedText>
-          </Pressable>
-
-          <Pressable
-            onPress={() => setShowAccountPicker(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('history.filterByAccountAccessibility', {
-              value: selectedAccountLabel,
-            })}
-            style={({ pressed }) => [
-              styles.filterButton,
-              { backgroundColor: theme.backgroundElement },
-              pressed && styles.pressed,
-            ]}>
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.filterLabel}>
-              {selectedAccountLabel}
-            </ThemedText>
-            <ThemedText type="smallBold" style={styles.filterChevron}>
-              ⌄
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        <View style={styles.tabBar}>
-          <Pressable
-            onPress={() => setTab('expense')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'expense' }}
-            style={[styles.tabButton, tab === 'expense' && styles.tabButtonActive]}>
-            <ThemedText
-              type="smallBold"
-              style={{ color: tab === 'expense' ? '#000000' : theme.text }}>
-              {t('history.expense')}
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            onPress={() => setTab('income')}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === 'income' }}
-            style={[styles.tabButton, tab === 'income' && styles.tabButtonActive]}>
-            <ThemedText
-              type="smallBold"
-              style={{ color: tab === 'income' ? '#000000' : theme.text }}>
-              {t('history.income')}
-            </ThemedText>
-          </Pressable>
-        </View>
       </SafeAreaView>
+
+      <BottomNav active="history" />
 
       <Modal
         visible={showMonthPicker}
@@ -350,7 +376,11 @@ export default function HistoryScreen() {
           accessibilityLabel={t('history.closeMonthFilter')}>
           <ThemedView
             type="backgroundElement"
-            style={styles.modalContent}
+            style={[
+              styles.modalContent,
+              { borderColor: theme.border },
+              brutalShadow(theme.shadow),
+            ]}
             onStartShouldSetResponder={() => true}>
             <ThemedText type="smallBold" themeColor="textSecondary" style={styles.modalTitle}>
               {t('history.filterByMonth')}
@@ -374,12 +404,24 @@ export default function HistoryScreen() {
                     {({ pressed }) => (
                       <ThemedView
                         type={selected ? 'backgroundSelected' : 'backgroundElement'}
-                        style={[styles.monthOption, pressed && styles.pressed]}>
-                        <ThemedText type={selected ? 'smallBold' : 'default'}>
+                        style={[
+                          styles.monthOption,
+                          {
+                            backgroundColor: selected ? theme.accent : theme.backgroundElement,
+                            borderColor: theme.border,
+                          },
+                          brutalShadow(theme.shadow, 2),
+                          pressed && styles.pressed,
+                        ]}>
+                        <ThemedText
+                          type={selected ? 'smallBold' : 'default'}
+                          style={[styles.monthOptionLabel, { color: selected ? theme.onAccent : theme.text }]}>
                           {item === ALL_TIME ? t('history.allTime') : formatMonthLong(item)}
                         </ThemedText>
                         {selected ? (
-                          <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          <ThemedText
+                            type="smallBold"
+                            style={[styles.monthOptionCheck, { color: theme.onAccent }]}>
                             ✓
                           </ThemedText>
                         ) : null}
@@ -406,7 +448,11 @@ export default function HistoryScreen() {
           accessibilityLabel={t('history.closeAccountFilter')}>
           <ThemedView
             type="backgroundElement"
-            style={styles.modalContent}
+            style={[
+              styles.modalContent,
+              { borderColor: theme.border },
+              brutalShadow(theme.shadow),
+            ]}
             onStartShouldSetResponder={() => true}>
             <View style={styles.modalHeader}>
               <ThemedText type="smallBold" themeColor="textSecondary">
@@ -420,6 +466,7 @@ export default function HistoryScreen() {
                   value={showArchived}
                   onValueChange={handleShowArchivedChange}
                   accessibilityLabel={t('history.showArchivedAccessibility')}
+                  trackColor={{ false: theme.backgroundSelected, true: theme.accent }}
                 />
               </View>
             </View>
@@ -443,10 +490,24 @@ export default function HistoryScreen() {
                     {({ pressed }) => (
                       <ThemedView
                         type={selected ? 'backgroundSelected' : 'backgroundElement'}
-                        style={[styles.monthOption, pressed && styles.pressed]}>
-                        <ThemedText type={selected ? 'smallBold' : 'default'}>{label}</ThemedText>
+                        style={[
+                          styles.monthOption,
+                          {
+                            backgroundColor: selected ? theme.accent : theme.backgroundElement,
+                            borderColor: theme.border,
+                          },
+                          brutalShadow(theme.shadow, 2),
+                          pressed && styles.pressed,
+                        ]}>
+                        <ThemedText
+                          type={selected ? 'smallBold' : 'default'}
+                          style={[styles.monthOptionLabel, { color: selected ? theme.onAccent : theme.text }]}>
+                          {label}
+                        </ThemedText>
                         {selected ? (
-                          <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                          <ThemedText
+                            type="smallBold"
+                            style={[styles.monthOptionCheck, { color: theme.onAccent }]}>
                             ✓
                           </ThemedText>
                         ) : null}
@@ -468,6 +529,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  list: {
+    flex: 1,
+  },
   listContent: {
     gap: Spacing.two,
     padding: Spacing.four,
@@ -476,10 +540,12 @@ const styles = StyleSheet.create({
   dayHeader: {
     marginTop: Spacing.two,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    letterSpacing: 1,
   },
   card: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.four,
   },
   cardRow: {
@@ -496,8 +562,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: '#E0E1E6',
+    borderBottomWidth: Brutal.borderWidth,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
@@ -505,17 +570,15 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: Spacing.two,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  tabButtonActive: {
-    backgroundColor: '#ffffff',
   },
   filterRow: {
     flexDirection: 'row',
     marginHorizontal: Spacing.four,
+    marginTop: Spacing.two,
     marginBottom: Spacing.two,
     gap: Spacing.two,
   },
@@ -526,7 +589,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 48,
     paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.two,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
   },
   filterLabel: {
     flexShrink: 1,
@@ -537,17 +601,7 @@ const styles = StyleSheet.create({
     right: Spacing.three,
   },
   pressed: {
-    opacity: 0.7,
-  },
-  headerButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerIcon: {
-    fontSize: 20,
-    lineHeight: 24,
+    opacity: 0.75,
   },
   modalOverlay: {
     flex: 1,
@@ -559,13 +613,15 @@ const styles = StyleSheet.create({
     width: '90%',
     maxWidth: 400,
     maxHeight: '60%',
-    borderRadius: Spacing.four,
-    overflow: 'hidden',
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     paddingTop: Spacing.four,
   },
   modalTitle: {
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.two,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -587,11 +643,20 @@ const styles = StyleSheet.create({
   },
   monthOption: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radiusSmall,
+    borderWidth: Brutal.borderWidth,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three,
     minHeight: 48,
+  },
+  monthOptionLabel: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  monthOptionCheck: {
+    position: 'absolute',
+    right: Spacing.three,
   },
 });

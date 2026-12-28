@@ -26,7 +26,7 @@ import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { insertTransaction } from '@/db/transactions';
 import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
@@ -581,12 +581,17 @@ export function TransactionForm({
               hitSlop={Spacing.two}
               style={({ pressed }) => [
                 styles.headerButton,
+                {
+                  backgroundColor: theme.accentSecondary,
+                  borderColor: theme.border,
+                },
+                brutalShadow(theme.shadow, 2),
                 isScanning && styles.disabled,
                 pressed && styles.pressed,
               ]}>
               <Svg width={26} height={26} viewBox="0 0 24 24">
                 <Path
-                  fill={theme.text}
+                  fill={theme.onAccent}
                   d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9z"
                 />
               </Svg>
@@ -597,7 +602,15 @@ export function TransactionForm({
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+        <SafeAreaView
+          edges={
+            activePanel === 'amount' ||
+            activePanel === 'account' ||
+            (!receiptEdit && activePanel === 'category')
+              ? ['left', 'right']
+              : ['bottom', 'left', 'right']
+          }
+          style={styles.container}>
           <ScrollView
             ref={scrollRef}
             style={styles.scroll}
@@ -619,7 +632,7 @@ export function TransactionForm({
                     pointerEvents="none"
                     style={[styles.dateGlow, { borderColor: theme.accent, opacity: scanGlow }]}
                   />
-                  <ThemedText type="smallBold" themeColor="textSecondary">
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.fieldLabel}>
                     {t('forms.date')}
                   </ThemedText>
 
@@ -779,11 +792,13 @@ export function TransactionForm({
                 style={({ pressed }) => [
                   styles.saveButton,
                   {
-                    backgroundColor: theme.text,
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
                     opacity: isSaving ? 0.6 : pressed ? 0.8 : 1,
                   },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
+                <ThemedText type="smallBold" style={[styles.saveButtonText, { color: theme.onAccent }]}>
                   {isSaving
                     ? t('common.saving')
                     : receiptEdit
@@ -885,37 +900,49 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: Spacing.two,
   },
+  fieldLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   dateGlow: {
     position: 'absolute',
     top: -Spacing.one,
     left: -Spacing.one,
     right: -Spacing.one,
     bottom: -Spacing.one,
-    borderWidth: 1,
-    borderRadius: Spacing.three,
+    borderWidth: Brutal.borderWidth,
+    borderRadius: Brutal.radiusSmall,
   },
   dateInput: {
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
+    fontWeight: '600',
     textAlign: 'right',
     paddingVertical: Spacing.two,
   },
   saveButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
   },
+  saveButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
   headerButton: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
   disabled: {
     opacity: 0.6,

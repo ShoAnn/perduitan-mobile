@@ -38,6 +38,12 @@
     "incomeDetails": "Detail pemasukan",
     "expenseDetails": "Detail pengeluaran"
   },
+  "tabs": {
+    "home": "Beranda",
+    "history": "Riwayat",
+    "analytics": "Analitik",
+    "settings": "Pengaturan"
+  },
   "home": {
     "addIncome": "Tambah pemasukan",
     "addExpense": "Tambah pengeluaran",
@@ -229,7 +235,8 @@
     "theme": "Tampilan",
     "system": "Sistem",
     "light": "Terang",
-    "dark": "Gelap"
+    "dark": "Gelap",
+    "closePicker": "Tutup opsi"
   },
   "share": {
     "title": "Impor struk",

@@ -18,7 +18,7 @@ import { SelectField } from '@/components/form/select-field';
 import { TextField } from '@/components/form/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { isUniqueConstraintError } from '@/db/errors';
 import { useDismissOnBack } from '@/hooks/use-dismiss-on-back';
 import { useTheme } from '@/hooks/use-theme';
@@ -118,7 +118,9 @@ export default function NewCategoryScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}>
-        <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+        <SafeAreaView
+          edges={isKindPickerOpen ? ['left', 'right'] : ['bottom', 'left', 'right']}
+          style={styles.container}>
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
@@ -158,11 +160,13 @@ export default function NewCategoryScreen() {
                 style={({ pressed }) => [
                   styles.submitButton,
                   {
-                    backgroundColor: theme.text,
+                    backgroundColor: theme.accent,
+                    borderColor: theme.border,
                     opacity: isSaving ? 0.6 : pressed ? 0.8 : 1,
                   },
+                  brutalShadow(theme.shadow),
                 ]}>
-                <ThemedText type="smallBold" style={{ color: theme.background }}>
+                <ThemedText type="smallBold" style={[styles.submitButtonText, { color: theme.onAccent }]}>
                   {isSaving ? t('common.adding') : t('buttons.addCategory')}
                 </ThemedText>
               </Pressable>
@@ -211,10 +215,15 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     minHeight: 52,
-    borderRadius: Spacing.three,
+    borderRadius: Brutal.radius,
+    borderWidth: Brutal.borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
+  },
+  submitButtonText: {
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   cancelButton: {
     minHeight: 44,
@@ -222,6 +231,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });

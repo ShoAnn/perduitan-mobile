@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, useColorScheme } from 'react-native';
 
 import { ThemedView } from '@/components/themed-view';
+import { Colors } from '@/constants/theme';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
 import '@/i18n';
 import { DEBUG_SHARE_INTENT, logShareIntent } from '@/utils/share-intent-log';
@@ -24,6 +25,7 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const palette = colorScheme === 'dark' ? Colors.dark : Colors.light;
   const { t } = useTranslation();
 
   return (
@@ -47,8 +49,17 @@ export default function RootLayout() {
              * before any navigator was mounted, so the app stayed on home.
              */}
             <ShareIntentRedirect />
-            <Stack>
-              <Stack.Screen name="index" options={{ headerShown: true, title: '' }} />
+            <Stack
+              screenOptions={{
+                headerStyle: {
+                  backgroundColor: colorScheme === 'dark' ? '#000000' : palette.background,
+                },
+                headerTitleStyle: { color: palette.text, fontWeight: '800' },
+                headerTintColor: palette.text,
+                headerShadowVisible: false,
+                contentStyle: { backgroundColor: palette.background },
+              }}>
+              <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
               <Stack.Screen name="add-income" options={{ title: t('navigation.addIncome') }} />
               <Stack.Screen name="add-expense" options={{ title: t('navigation.addExpense') }} />
               <Stack.Screen
@@ -62,9 +73,9 @@ export default function RootLayout() {
 
               <Stack.Screen name="edit-account" options={{ title: t('navigation.editAccount') }} />
               <Stack.Screen name="add-account" options={{ title: t('navigation.addAccount') }} />
-              <Stack.Screen name="history" options={{ title: t('navigation.history') }} />
-              <Stack.Screen name="analytics" options={{ title: t('navigation.analytics') }} />
-              <Stack.Screen name="settings" options={{ title: t('navigation.settings') }} />
+              <Stack.Screen name="history" options={{ headerShown: false, animation: 'none' }} />
+              <Stack.Screen name="analytics" options={{ headerShown: false, animation: 'none' }} />
+              <Stack.Screen name="settings" options={{ headerShown: false, animation: 'none' }} />
               <Stack.Screen
                 name="transaction/[id]"
                 options={{ title: t('navigation.transaction') }}

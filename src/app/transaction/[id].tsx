@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Brutal, brutalShadow, Spacing } from '@/constants/theme';
 import { getTransactionById, type TransactionWithNames } from '@/db/transactions';
 import { useTheme } from '@/hooks/use-theme';
 import { categoryLabel } from '@/utils/category-names';
@@ -114,8 +114,16 @@ export default function TransactionDetailsScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('transaction.editAccessibility')}
               hitSlop={Spacing.two}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-              <ThemedText type="smallBold" style={{ color: theme.accent }}>
+              style={({ pressed }) => [
+                styles.headerButton,
+                {
+                  backgroundColor: theme.accentSecondary,
+                  borderColor: theme.border,
+                },
+                brutalShadow(theme.shadow, 2),
+                pressed && styles.pressed,
+              ]}>
+              <ThemedText type="smallBold" style={[styles.headerActionText, { color: theme.onAccent }]}>
                 {t('common.edit')}
               </ThemedText>
             </Pressable>
@@ -125,7 +133,13 @@ export default function TransactionDetailsScreen() {
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.content}>
-            <ThemedView type="backgroundElement" style={styles.hero}>
+            <ThemedView
+              type="backgroundElement"
+              style={[
+                styles.hero,
+                { borderColor: theme.border },
+                brutalShadow(theme.shadow),
+              ]}>
               <ThemedText style={[styles.amount, { color: amountColor }]}>
                 {isIncome ? '+' : '−'}
                 {formatCurrency(transaction.amount_cents)}
@@ -133,30 +147,48 @@ export default function TransactionDetailsScreen() {
             </ThemedView>
 
             {transaction.description ? (
-              <ThemedView type="backgroundElement" style={styles.descriptionCard}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
+              <ThemedView
+                type="backgroundElement"
+                style={[
+                  styles.descriptionCard,
+                  { borderColor: theme.border },
+                  brutalShadow(theme.shadow, 2),
+                ]}>
+                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.cardLabel}>
                   {t('transaction.description')}
                 </ThemedText>
                 <ThemedText>{transaction.description}</ThemedText>
               </ThemedView>
             ) : 
-              <ThemedView type="backgroundElement" style={styles.descriptionCard}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
+              <ThemedView
+                type="backgroundElement"
+                style={[
+                  styles.descriptionCard,
+                  { borderColor: theme.border },
+                  brutalShadow(theme.shadow, 2),
+                ]}>
+                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.cardLabel}>
                   {t('transaction.description')}
                 </ThemedText>
                 <ThemedText>{t('transaction.none')}</ThemedText>
               </ThemedView>
             }
 
-            <ThemedView type="backgroundElement" style={styles.detailsCard}>
+            <ThemedView
+              type="backgroundElement"
+              style={[
+                styles.detailsCard,
+                { borderColor: theme.border },
+                brutalShadow(theme.shadow, 2),
+              ]}>
               {details.map((detail, index) => (
                 <View
                   key={detail.label}
                   style={[
                     styles.detailRow,
                     index > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: theme.backgroundSelected,
+                      borderTopWidth: 1,
+                      borderTopColor: theme.border,
                     },
                   ]}>
                   <ThemedText type="small" themeColor="textSecondary">
@@ -195,7 +227,8 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   hero: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.four,
     alignItems: 'center',
     gap: Spacing.one,
@@ -206,16 +239,22 @@ const styles = StyleSheet.create({
   amount: {
     fontSize: 40,
     lineHeight: 48,
-    fontWeight: 700,
+    fontWeight: 800,
     textAlign: 'center',
   },
   descriptionCard: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     padding: Spacing.four,
     gap: Spacing.two,
   },
+  cardLabel: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
   detailsCard: {
-    borderRadius: Spacing.four,
+    borderRadius: Brutal.radiusLarge,
+    borderWidth: Brutal.borderWidth,
     paddingHorizontal: Spacing.four,
   },
   detailRow: {
@@ -231,10 +270,18 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   headerButton: {
-    paddingHorizontal: Spacing.two,
+    borderRadius: Brutal.radiusPill,
+    borderWidth: Brutal.borderWidth,
+    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerActionText: {
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 });
